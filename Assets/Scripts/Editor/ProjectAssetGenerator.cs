@@ -163,6 +163,48 @@ public static class ProjectAssetGenerator
         ConfigureSingleSprite("Assets/Sprites/AcidProjectile.png", new Vector2(0.5f, 0.5f), 100f);
         ConfigureSingleSprite("Assets/Sprites/BambooShellProjectile.png", new Vector2(0.5f, 0.5f), 100f);
         ConfigureSingleSprite("Assets/Sprites/BambooBlast.png", new Vector2(0.5f, 0.5f), 128f);
+        ConfigureBackgroundSprite("Assets/Sprites/Gameplay2DBackground.png", new Vector2(0.5f, 0.5f), 80f);
+    }
+
+    private static void ConfigureBackgroundSprite(string path, Vector2 pivot, float ppu)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null && File.Exists(path))
+        {
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        }
+        if (importer == null) return;
+
+        var settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+
+        bool needsReimport = importer.textureType != TextureImporterType.Sprite
+            || importer.spriteImportMode != SpriteImportMode.Single
+            || Mathf.Abs(importer.spritePixelsPerUnit - ppu) > 0.01f
+            || Vector2.Distance(settings.spritePivot, pivot) > 0.005f
+            || importer.maxTextureSize != 2048
+            || importer.textureCompression != TextureImporterCompression.Uncompressed
+            || importer.wrapMode != TextureWrapMode.Clamp
+            || importer.filterMode != FilterMode.Bilinear;
+
+        if (!needsReimport) return;
+
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = ppu;
+        importer.alphaIsTransparency = true;
+        importer.filterMode = FilterMode.Bilinear;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.maxTextureSize = 2048;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+
+        importer.ReadTextureSettings(settings);
+        settings.spriteAlignment = (int)SpriteAlignment.Custom;
+        settings.spritePivot = pivot;
+        importer.SetTextureSettings(settings);
+
+        importer.SaveAndReimport();
     }
 
     private static void ConfigureSingleSprite(string path, Vector2 pivot, float ppu)
@@ -206,15 +248,8 @@ public static class ProjectAssetGenerator
             sr.sprite = sprite;
             sr.sortingOrder = 10;
 
-            float targetHeight = type == PlantType.BambooCannon ? 1.8f * 0.95f : 1.8f * 0.92f;
-            float sprHeightUnits = sprite != null ? (sprite.rect.height / sprite.pixelsPerUnit) : 2.0f;
-            float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
-            if (type == PlantType.BambooCannon && sprite != null)
-            {
-                float sprWidthUnits = sprite.rect.width / sprite.pixelsPerUnit;
-                float maxScaleByWidth = (2.0f * 2.0f * 0.94f) / Mathf.Max(0.01f, sprWidthUnits);
-                s = Mathf.Min(s, maxScaleByWidth);
-            }
+            int spanX = type == PlantType.BambooCannon ? 2 : 1;
+            float s = GameVisuals.ComputePlantUniformScale(sprite, type, 1.234375f, 1.56f, spanX);
             temp.transform.localScale = new Vector3(s, s, 1.0f);
 
             PlantBobber bobber = temp.AddComponent<PlantBobber>();
@@ -266,9 +301,7 @@ public static class ProjectAssetGenerator
             sr.sprite = sprite;
             sr.sortingOrder = 15;
 
-            float targetHeight = 1.8f * 0.98f;
-            float sprHeightUnits = sprite != null ? (sprite.rect.height / sprite.pixelsPerUnit) : 2.0f;
-            float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
+            float s = GameVisuals.ComputeZombieUniformScale(sprite, type, 1.234375f, 1.56f);
             temp.transform.localScale = new Vector3(s, s, 1.0f);
 
             switch (type)
@@ -567,6 +600,12 @@ public static class ProjectAssetGenerator
         asset.hazmatAcidProjectilePrefab = acidProjPrefab;
         asset.bambooShellProjectilePrefab = bambooShellPrefab;
         asset.bambooBlastFxPrefab = bambooBlastPrefab;
+        asset.gameplayBackgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Gameplay2DBackground.png");
+        asset.gridNormalizedLeft = 250f / 1280f;
+        asset.gridNormalizedRight = 1040f / 1280f;
+        asset.gridNormalizedBottom = 22f / 720f;
+        asset.gridNormalizedTop = 646f / 720f;
+        asset.tilePadding = 0.03f;
         asset.plantDefinitions = plants;
         asset.zombieDefinitions = zombies;
         asset.backgroundMusic2D = Resources.Load<AudioClip>("Audio/Gameplay2DTheme");

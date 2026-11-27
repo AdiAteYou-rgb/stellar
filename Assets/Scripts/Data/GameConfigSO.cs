@@ -17,7 +17,14 @@ public class GameConfigSO : ScriptableObject
     public float wallWidth = 16.0f;
     public float wallHeight = 9.0f;
     public float wallThickness = 0.2f;
-    public float tilePadding = 0.06f;
+    public float tilePadding = 0.03f;
+
+    [Header("2D Board Background & Normalized Grid Bounds")]
+    public Sprite gameplayBackgroundSprite;
+    [Range(0f, 1f)] public float gridNormalizedLeft = 250f / 1280f;
+    [Range(0f, 1f)] public float gridNormalizedRight = 1040f / 1280f;
+    [Range(0f, 1f)] public float gridNormalizedBottom = 22f / 720f;
+    [Range(0f, 1f)] public float gridNormalizedTop = 646f / 720f;
 
     [Header("Match Timer & Rules")]
     public float matchDuration = 300.0f;

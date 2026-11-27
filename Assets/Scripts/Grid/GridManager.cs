@@ -22,7 +22,13 @@ public class GridManager : MonoBehaviour
     public float wallWidth = 16.0f;
     public float wallHeight = 9.0f;
     public float wallThickness = 0.2f;
-    public float tilePadding = 0.06f;
+    public float tilePadding = 0.03f;
+
+    [Header("2D Board Background & Normalized Grid Bounds")]
+    [Range(0f, 1f)] public float gridNormalizedLeft = 250f / 1280f;
+    [Range(0f, 1f)] public float gridNormalizedRight = 1040f / 1280f;
+    [Range(0f, 1f)] public float gridNormalizedBottom = 22f / 720f;
+    [Range(0f, 1f)] public float gridNormalizedTop = 646f / 720f;
 
     [Header("Camera Alignment")]
     public Camera targetCamera;
@@ -45,7 +51,7 @@ public class GridManager : MonoBehaviour
     public float matchTimeRemaining = 300.0f;
     public MatchResult matchResult = MatchResult.InProgress;
 
-    public float DefenseLineX => transform.position.x - (wallWidth * 0.5f);
+    public float DefenseLineX => GridLeftX;
 
     public event Action<MatchResult> OnMatchEndedLocal;
     public event Action OnMatchRestartedLocal;
@@ -177,8 +183,37 @@ public class GridManager : MonoBehaviour
     public bool IsIn3DArena => arenaController != null && arenaController.IsIn3DArena;
     public bool IsMoonAuthority => GetEffectiveLocalRole() != MultiplayerMenuManager.PlayerRole.Zombie;
     public MultiplayerMenuManager.PlayerRole EffectiveRole => GetEffectiveLocalRole();
-    public float TileWidth => columns > 0 ? wallWidth / columns : 2.0f;
-    public float TileHeight => rows > 0 ? wallHeight / rows : 1.8f;
+
+    public float GetCurrentAspect()
+    {
+        if (Screen.width > 0 && Screen.height > 0)
+        {
+            return (float)Screen.width / Screen.height;
+        }
+        Camera cam = GetTargetCamera();
+        if (cam != null && cam.aspect > 0.1f)
+        {
+            return cam.aspect;
+        }
+        return 16f / 9f;
+    }
+
+    public float CurrentViewHeight => wallHeight;
+    public float CurrentViewWidth => wallHeight * GetCurrentAspect();
+    public float ScreenLeftX => transform.position.x - CurrentViewWidth * 0.5f;
+    public float ScreenRightX => transform.position.x + CurrentViewWidth * 0.5f;
+    public float ScreenBottomY => transform.position.y - CurrentViewHeight * 0.5f;
+    public float ScreenTopY => transform.position.y + CurrentViewHeight * 0.5f;
+
+    public float GridLeftX => ScreenLeftX + CurrentViewWidth * gridNormalizedLeft;
+    public float GridRightX => ScreenLeftX + CurrentViewWidth * gridNormalizedRight;
+    public float GridBottomY => ScreenBottomY + CurrentViewHeight * gridNormalizedBottom;
+    public float GridTopY => ScreenBottomY + CurrentViewHeight * gridNormalizedTop;
+    public float GridWorldWidth => Mathf.Max(0.5f, GridRightX - GridLeftX);
+    public float GridWorldHeight => Mathf.Max(0.5f, GridTopY - GridBottomY);
+    public int PlantAllowedColumns => Mathf.Clamp(columns - zombieAllowedColumnsFromRight, 1, columns);
+    public float TileWidth => columns > 0 ? GridWorldWidth / columns : 1.234375f;
+    public float TileHeight => rows > 0 ? GridWorldHeight / rows : 1.56f;
 
     private void Awake()
     {
@@ -202,7 +237,7 @@ public class GridManager : MonoBehaviour
 
     private void OnEnable()
     {
-        SyncWallScale();
+        SyncWallScale(allowEditVisuals: false);
     }
 
     private void OnValidate()
@@ -211,7 +246,7 @@ public class GridManager : MonoBehaviour
         columns = Mathf.Max(1, columns);
         wallWidth = Mathf.Max(1f, wallWidth);
         wallHeight = Mathf.Max(1f, wallHeight);
-        SyncWallScale();
+        SyncWallScale(allowEditVisuals: false);
     }
 
     private void LoadAndApplyConfig()
@@ -228,6 +263,22 @@ public class GridManager : MonoBehaviour
         wallHeight = Mathf.Max(1f, gameConfig.wallHeight);
         wallThickness = gameConfig.wallThickness;
         tilePadding = gameConfig.tilePadding;
+
+        if (gameConfig.gridNormalizedRight > gameConfig.gridNormalizedLeft + 0.1f
+            && gameConfig.gridNormalizedTop > gameConfig.gridNormalizedBottom + 0.1f)
+        {
+            gridNormalizedLeft = gameConfig.gridNormalizedLeft;
+            gridNormalizedRight = gameConfig.gridNormalizedRight;
+            gridNormalizedBottom = gameConfig.gridNormalizedBottom;
+            gridNormalizedTop = gameConfig.gridNormalizedTop;
+        }
+        else
+        {
+            gridNormalizedLeft = 250f / 1280f;
+            gridNormalizedRight = 1040f / 1280f;
+            gridNormalizedBottom = 22f / 720f;
+            gridNormalizedTop = 646f / 720f;
+        }
 
         matchDuration = gameConfig.matchDuration;
         matchTimeRemaining = gameConfig.matchDuration;
@@ -351,15 +402,25 @@ public class GridManager : MonoBehaviour
         return targetCamera;
     }
 
-    public void SyncWallScale()
+    public void SyncWallScale() => SyncWallScale(allowEditVisuals: true);
+
+    public void SyncWallScale(bool allowEditVisuals)
     {
-        Vector3 targetScale = new Vector3(wallWidth, wallHeight, wallThickness);
+        if (gridNormalizedRight <= gridNormalizedLeft + 0.1f || gridNormalizedTop <= gridNormalizedBottom + 0.1f)
+        {
+            gridNormalizedLeft = 250f / 1280f;
+            gridNormalizedRight = 1040f / 1280f;
+            gridNormalizedBottom = 22f / 720f;
+            gridNormalizedTop = 646f / 720f;
+        }
+
+        Vector3 targetScale = new Vector3(CurrentViewWidth, CurrentViewHeight, wallThickness);
         if (transform.localScale != targetScale) transform.localScale = targetScale;
         if (transform.rotation != Quaternion.identity) transform.rotation = Quaternion.identity;
 
         Camera cam = GetTargetCamera();
         bool inArenaOrZoom = arenaController != null && (arenaController.IsIn3DArena || arenaController.IsZoomingIntoClash);
-        if (cam != null && enforce16By9Viewport && !inArenaOrZoom)
+        if (cam != null && !inArenaOrZoom)
         {
             if (!cam.orthographic || Mathf.Abs(cam.orthographicSize - wallHeight * 0.5f) > 0.001f)
             {
@@ -367,6 +428,15 @@ public class GridManager : MonoBehaviour
                 cam.orthographicSize = wallHeight * 0.5f;
             }
             Apply16By9Viewport(cam);
+        }
+
+        if (!Application.isPlaying && allowEditVisuals)
+        {
+            GridBoardRenderer br = GetComponent<GridBoardRenderer>();
+            if (br != null)
+            {
+                br.EnsureEditModeBackground(this);
+            }
         }
     }
 
@@ -398,26 +468,11 @@ public class GridManager : MonoBehaviour
     public void Apply16By9Viewport(Camera cam)
     {
         if (cam == null) return;
-        float targetAspect = 16.0f / 9.0f;
-        float windowAspect = (float)Screen.width / Mathf.Max(1, Screen.height);
-        float scaleHeight = windowAspect / targetAspect;
+        Rect fullRect = new Rect(0f, 0f, 1f, 1f);
+        if (cam.rect != fullRect) cam.rect = fullRect;
 
-        Rect targetRect;
-        if (Mathf.Abs(scaleHeight - 1.0f) < 0.01f)
-        {
-            targetRect = new Rect(0f, 0f, 1f, 1f);
-        }
-        else if (scaleHeight < 1.0f)
-        {
-            targetRect = new Rect(0f, (1.0f - scaleHeight) * 0.5f, 1.0f, scaleHeight);
-        }
-        else
-        {
-            float scaleWidth = 1.0f / scaleHeight;
-            targetRect = new Rect((1.0f - scaleWidth) * 0.5f, 0f, scaleWidth, 1.0f);
-        }
-
-        if (cam.rect != targetRect) cam.rect = targetRect;
+        Color bgCol = new Color(32f / 255f, 63f / 255f, 83f / 255f, 1f);
+        if (cam.backgroundColor != bgCol) cam.backgroundColor = bgCol;
     }
 
     private void InitializeRuntimeGrid()
@@ -481,6 +536,7 @@ public class GridManager : MonoBehaviour
         economyController.TickEconomy(Time.deltaTime);
         Handle2DSelectionHotkeys();
 
+        boardRenderer.SyncScreenLayoutIfNeeded(placedPlants);
         boardRenderer.UpdateHoveredTile(GetTargetCamera());
         boardRenderer.UpdateTileHighlightsAndGhost(
             placedPlants,
@@ -589,14 +645,20 @@ public class GridManager : MonoBehaviour
     public int GetPlacementAnchorCol(int hoveredCol, PlantType type)
     {
         int span = GetPlantTileSpanX(type);
-        return Mathf.Clamp(hoveredCol, 0, Mathf.Max(0, columns - span));
+        int maxPlantCols = PlantAllowedColumns;
+        if (hoveredCol < 0 || hoveredCol >= maxPlantCols)
+        {
+            return hoveredCol;
+        }
+        return Mathf.Clamp(hoveredCol, 0, Mathf.Max(0, maxPlantCols - span));
     }
 
     public bool CanPlacePlantAt(int row, int anchorCol, PlantType type)
     {
         if (placedPlants == null || row < 0 || row >= rows) return false;
         int span = GetPlantTileSpanX(type);
-        if (anchorCol < 0 || anchorCol + span > columns) return false;
+        int maxPlantCols = PlantAllowedColumns;
+        if (anchorCol < 0 || anchorCol + span > maxPlantCols) return false;
 
         for (int i = 0; i < span; i++)
         {
@@ -614,6 +676,69 @@ public class GridManager : MonoBehaviour
         int rightCol = Mathf.Clamp(anchorCol + clampedSpan - 1, 0, columns - 1);
         Vector3 rightPos = GetTileWorldPosition(row, rightCol, surfaceZOffset);
         return (leftPos + rightPos) * 0.5f;
+    }
+
+    public Vector3 GetPlantVisualWorldPosition(int row, int anchorCol, int spanX, float surfaceZOffset = -0.25f)
+    {
+        return GetPlantVisualWorldPosition(row, anchorCol, spanX > 1 ? PlantType.BambooCannon : PlantType.Moonflower, surfaceZOffset);
+    }
+
+    public Vector3 GetPlantVisualWorldPosition(int row, int anchorCol, PlantType type, float surfaceZOffset = -0.25f)
+    {
+        int spanX = GetPlantTileSpanX(type);
+        Sprite spr = GetPlantDefinition(type)?.unitSprite ?? GameVisuals.GetPlantSprite(type);
+        float s = GameVisuals.ComputePlantUniformScale(spr, type, TileWidth, TileHeight, spanX);
+        Vector2 offset = GameVisuals.ComputePlantPivotOffset(spr, type, s);
+        return GetPlantFootprintWorldPosition(row, anchorCol, spanX, surfaceZOffset) + new Vector3(offset.x, offset.y, 0f);
+    }
+
+    public Vector3 GetZombieVisualWorldPosition(int row, int col, float surfaceZOffset = -0.30f)
+    {
+        return GetZombieVisualWorldPosition(row, col, ZombieType.Normal, surfaceZOffset);
+    }
+
+    public Vector3 GetZombieVisualWorldPosition(int row, int col, ZombieType type, float surfaceZOffset = -0.30f)
+    {
+        Sprite spr = GetZombieDefinition(type)?.unitSprite ?? GameVisuals.GetZombieSprite(type);
+        float s = GameVisuals.ComputeZombieUniformScale(spr, type, TileWidth, TileHeight);
+        Vector2 offset = GameVisuals.ComputeZombiePivotOffset(spr, type, s, TileHeight);
+        return GetTileWorldPosition(row, col, surfaceZOffset) + new Vector3(offset.x, offset.y, 0f);
+    }
+
+    public void FitPlantToCurrentTile(GameObject plantObj, PlantType type)
+    {
+        if (plantObj == null) return;
+        SpriteRenderer sr = plantObj.GetComponent<SpriteRenderer>();
+        Sprite spr = sr != null ? sr.sprite : null;
+        if (spr == null) return;
+
+        int span = GetPlantTileSpanX(type);
+        float s = GameVisuals.ComputePlantUniformScale(spr, type, TileWidth, TileHeight, span);
+        Vector3 fittedScale = new Vector3(s, s, 1f);
+
+        plantObj.transform.localScale = fittedScale;
+        plantObj.GetComponent<PlantBobber>()?.SetBaseScale(fittedScale);
+    }
+
+    public void FitZombieToCurrentTile(GameObject zombieObj)
+    {
+        if (zombieObj == null) return;
+        ZombieType type = zombieObj.GetComponent<WallZombie>()?.zombieType ?? ZombieType.Normal;
+        FitZombieToCurrentTile(zombieObj, type);
+    }
+
+    public void FitZombieToCurrentTile(GameObject zombieObj, ZombieType type)
+    {
+        if (zombieObj == null) return;
+        SpriteRenderer sr = zombieObj.GetComponent<SpriteRenderer>();
+        Sprite spr = sr != null ? sr.sprite : null;
+        if (spr == null) return;
+
+        float s = GameVisuals.ComputeZombieUniformScale(spr, type, TileWidth, TileHeight);
+        Vector3 fittedScale = new Vector3(s, s, 1f);
+
+        zombieObj.transform.localScale = fittedScale;
+        zombieObj.GetComponent<WallZombie>()?.SetBaseScale(fittedScale);
     }
 
     public WallZombie FindBambooCannonTarget(int row, float cannonCenterX)
@@ -667,12 +792,13 @@ public class GridManager : MonoBehaviour
     {
         if (placedPlants == null || row < 0 || row >= rows) return null;
 
+        float touchHalf = Mathf.Max(0.45f, TileWidth * 0.42f);
         for (int c = 0; c < columns; c++)
         {
             PlaceholderPlant plant = placedPlants[row, c];
             if (plant == null) continue;
             float halfSpan = (Mathf.Max(1, plant.tileSpanX) - 1) * (TileWidth * 0.5f);
-            if (Mathf.Abs(zombieX - plant.transform.position.x) <= 0.72f + halfSpan)
+            if (Mathf.Abs(zombieX - plant.transform.position.x) <= touchHalf + halfSpan)
             {
                 return plant;
             }
@@ -775,7 +901,7 @@ public class GridManager : MonoBehaviour
         if (row < 0 || row >= rows) return null;
 
         int clampedCol = Mathf.Clamp(col, 0, columns - 1);
-        Vector3 spawnPos = GetTileWorldPosition(row, clampedCol, -0.3f);
+        Vector3 spawnPos = GetZombieVisualWorldPosition(row, clampedCol, type, -0.3f);
 
         ZombieDefinitionSO def = GetZombieDefinition(type);
         GameObject prefab = def != null ? def.prefab2D : null;
@@ -792,6 +918,7 @@ public class GridManager : MonoBehaviour
         }
 
         WallZombie zombieComp = EnsureZombieComponent(zombieObj, type);
+        FitZombieToCurrentTile(zombieObj, type);
         zombieComp.Initialize(this, row, spawnPos, type);
 
         if (notifyNetwork) OnZombiePlacedLocal?.Invoke(row, clampedCol, type);
@@ -827,7 +954,7 @@ public class GridManager : MonoBehaviour
             return placedPlants[row, col];
         }
 
-        Vector3 spawnPos = GetPlantFootprintWorldPosition(row, col, spanX, -0.25f);
+        Vector3 spawnPos = GetPlantVisualWorldPosition(row, col, normalized, -0.25f);
 
         PlantDefinitionSO def = GetPlantDefinition(normalized);
         GameObject prefab = def != null ? def.prefab2D : null;
@@ -844,6 +971,7 @@ public class GridManager : MonoBehaviour
             plantObj.transform.SetParent(TilesContainerTransform, true);
         }
 
+        FitPlantToCurrentTile(plantObj, normalized);
         plantObj.GetComponent<PlantBobber>()?.SetBasePosition(plantObj.transform.localPosition);
 
         PlaceholderPlant plantComp = EnsurePlantComponent(plantObj, normalized);
@@ -883,7 +1011,7 @@ public class GridManager : MonoBehaviour
 
         RoseProjectile rp = proj.GetComponent<RoseProjectile>();
         if (rp == null) rp = proj.AddComponent<RoseProjectile>();
-        rp.Initialize(this, row, transform.position.x + wallWidth * 0.5f);
+        rp.Initialize(this, row, ScreenRightX);
     }
 
     public void SpawnRoseProjectile(Vector3 spawnPos) => SpawnRoseProjectile(0, spawnPos);
@@ -1312,8 +1440,8 @@ public class GridManager : MonoBehaviour
 
     private void OnDrawGizmos()
     {
-        float leftEdge = transform.position.x - (wallWidth * 0.5f);
-        float bottomEdge = transform.position.y - (wallHeight * 0.5f);
+        float leftEdge = GridLeftX;
+        float bottomEdge = GridBottomY;
         float z = transform.position.z - (wallThickness * 0.5f) - 0.02f;
 
         Gizmos.color = Color.green;
@@ -1333,7 +1461,7 @@ public class GridManager : MonoBehaviour
         Gizmos.color = Color.red;
         Gizmos.DrawLine(
             new Vector3(DefenseLineX, bottomEdge, z),
-            new Vector3(DefenseLineX, bottomEdge + wallHeight, z)
+            new Vector3(DefenseLineX, GridTopY, z)
         );
     }
 }

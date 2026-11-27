@@ -2,14 +2,16 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Renders the 5x8 2D grid tiles, defense line, garden wooden border frame,
-/// hover tile highlights, and unit placement preview ghosts.
+/// Renders the screen-scaled 2D hand-drawn background, aligns the 5x8 invisible tile overlays
+/// and defense line directly over the background squares, and manages hover highlights and preview ghosts.
 /// </summary>
 public class GridBoardRenderer : MonoBehaviour
 {
     private GridManager grid;
     private GameObject tilesContainer;
-    private Renderer[,] tileRenderers;
+    private SpriteRenderer[,] tileSprites;
+    private SpriteRenderer backgroundRenderer;
+    private SpriteRenderer defenseLineRenderer;
     private readonly GameObject[] previewGhosts = new GameObject[PlaceholderPlant.PlantTypeCount];
     private readonly GameObject[] zombiePreviewGhosts = new GameObject[4];
     private readonly List<Vector2Int> highlightedTiles = new List<Vector2Int>();
@@ -23,6 +25,9 @@ public class GridBoardRenderer : MonoBehaviour
     private bool prevIsZombieSelected = false;
     private bool prevCanPlaceOrOccupied = false;
 
+    private float lastViewWidth = -1f;
+    private float lastViewHeight = -1f;
+
     public GameObject TilesContainer => tilesContainer;
     public int HoveredRow => hoveredRow;
     public int HoveredCol => hoveredCol;
@@ -33,110 +38,284 @@ public class GridBoardRenderer : MonoBehaviour
         int rows = grid.rows;
         int columns = grid.columns;
 
-        tileRenderers = new Renderer[rows, columns];
+        tileSprites = new SpriteRenderer[rows, columns];
 
-        Transform existing = transform.Find("TileSpotsContainer");
-        if (existing != null)
+        DisableWallMeshRenderer();
+        DestroyLegacyWallVisuals();
+
+        if (tilesContainer != null)
         {
-            Destroy(existing.gameObject);
+            Destroy(tilesContainer);
+            tilesContainer = null;
+        }
+
+        Transform existingChild = transform.Find("TileSpotsContainer");
+        if (existingChild != null)
+        {
+            Destroy(existingChild.gameObject);
+        }
+
+        GameObject existingRoot = GameObject.Find("TileSpotsContainer");
+        if (existingRoot != null)
+        {
+            Destroy(existingRoot);
         }
 
         tilesContainer = new GameObject("TileSpotsContainer");
         tilesContainer.transform.SetPositionAndRotation(transform.position, Quaternion.identity);
         tilesContainer.transform.localScale = Vector3.one;
 
-        Material wallTemplateMat = GetComponent<Renderer>() != null ? GetComponent<Renderer>().sharedMaterial : null;
-        GameObject tilePrefab = grid.GameConfig != null ? grid.GameConfig.tilePrefab : null;
+        BuildGameplayBackground();
+        BuildTileOverlays(rows, columns);
+        BuildDefenseLineMarker();
+        CreatePreviewGhosts();
+
+        prevHoveredRow = -1;
+        prevHoveredCol = -1;
+        highlightedTiles.Clear();
+        lastViewWidth = grid.CurrentViewWidth;
+        lastViewHeight = grid.CurrentViewHeight;
+    }
+
+    public void EnsureEditModeBackground(GridManager manager)
+    {
+        if (Application.isPlaying || manager == null) return;
+        grid = manager;
+
+        DisableWallMeshRenderer();
+
+        Sprite bgSprite = ResolveBackgroundSprite();
+        if (bgSprite == null) return;
+
+        Transform bgTf = transform.Find("EditModeGameplayBackground");
+        GameObject bgObj;
+        if (bgTf == null)
+        {
+            bgObj = new GameObject("EditModeGameplayBackground");
+            bgObj.transform.SetParent(transform, false);
+        }
+        else
+        {
+            bgObj = bgTf.gameObject;
+        }
+
+        SpriteRenderer sr = bgObj.GetComponent<SpriteRenderer>();
+        if (sr == null) sr = bgObj.AddComponent<SpriteRenderer>();
+        if (sr.sprite != bgSprite) sr.sprite = bgSprite;
+        if (sr.sortingOrder != -20) sr.sortingOrder = -20;
+
+        float sprW = Mathf.Max(0.01f, bgSprite.rect.width / bgSprite.pixelsPerUnit);
+        float sprH = Mathf.Max(0.01f, bgSprite.rect.height / bgSprite.pixelsPerUnit);
+        float wallThick = Mathf.Max(0.01f, grid.wallThickness);
+        Vector3 desiredLocalPos = new Vector3(0f, 0f, -0.5f + (0.02f / wallThick));
+        Vector3 desiredLocalScale = new Vector3(1f / sprW, 1f / sprH, 1f);
+
+        if (Vector3.Distance(bgObj.transform.localPosition, desiredLocalPos) > 0.0005f)
+        {
+            bgObj.transform.localPosition = desiredLocalPos;
+        }
+        if (bgObj.transform.localRotation != Quaternion.identity)
+        {
+            bgObj.transform.localRotation = Quaternion.identity;
+        }
+        if (Vector3.Distance(bgObj.transform.localScale, desiredLocalScale) > 0.0005f)
+        {
+            bgObj.transform.localScale = desiredLocalScale;
+        }
+    }
+
+    public void SyncScreenLayoutIfNeeded(PlaceholderPlant[,] placedPlants)
+    {
+        if (grid == null || tilesContainer == null) return;
+
+        float viewW = grid.CurrentViewWidth;
+        float viewH = grid.CurrentViewHeight;
+        if (Mathf.Abs(viewW - lastViewWidth) <= 0.002f && Mathf.Abs(viewH - lastViewHeight) <= 0.002f)
+        {
+            return;
+        }
+
+        lastViewWidth = viewW;
+        lastViewHeight = viewH;
+
+        UpdateBackgroundTransform();
+        UpdateDefenseLineTransform();
+
+        int rows = grid.rows;
+        int columns = grid.columns;
+        if (tileSprites != null)
+        {
+            Vector3 tileScale = GetTileOverlayScale();
+            for (int r = 0; r < rows && r < tileSprites.GetLength(0); r++)
+            {
+                for (int c = 0; c < columns && c < tileSprites.GetLength(1); c++)
+                {
+                    SpriteRenderer sr = tileSprites[r, c];
+                    if (sr == null) continue;
+                    sr.transform.position = GetTileWorldPosition(r, c, -0.01f);
+                    sr.transform.localScale = tileScale;
+                }
+            }
+        }
+
+        for (int i = 0; i < previewGhosts.Length; i++)
+        {
+            if (previewGhosts[i] != null)
+            {
+                grid.FitPlantToCurrentTile(previewGhosts[i], (PlantType)i);
+            }
+        }
+        for (int i = 0; i < zombiePreviewGhosts.Length; i++)
+        {
+            if (zombiePreviewGhosts[i] != null)
+            {
+                grid.FitZombieToCurrentTile(zombiePreviewGhosts[i], (ZombieType)i);
+            }
+        }
+
+        if (placedPlants != null)
+        {
+            for (int r = 0; r < rows && r < placedPlants.GetLength(0); r++)
+            {
+                for (int c = 0; c < columns && c < placedPlants.GetLength(1); c++)
+                {
+                    PlaceholderPlant plant = placedPlants[r, c];
+                    if (plant == null || plant.column != c) continue;
+
+                    plant.transform.position = grid.GetPlantVisualWorldPosition(r, c, plant.plantType, -0.25f);
+                    grid.FitPlantToCurrentTile(plant.gameObject, plant.plantType);
+                    plant.GetComponent<PlantBobber>()?.SetBasePosition(plant.transform.localPosition);
+                }
+            }
+        }
+    }
+
+    private void DisableWallMeshRenderer()
+    {
+        Renderer wallRend = GetComponent<Renderer>();
+        if (wallRend != null && wallRend.enabled)
+        {
+            wallRend.enabled = false;
+        }
+    }
+
+    private void DestroyLegacyWallVisuals()
+    {
+        DestroyChildIfExists("GardenFrame");
+        DestroyChildIfExists("DefenseLineMarker");
+        DestroyChildIfExists("EditModeGameplayBackground");
+    }
+
+    private void DestroyChildIfExists(string childName)
+    {
+        Transform child = transform.Find(childName);
+        if (child == null) return;
+        if (Application.isPlaying) Destroy(child.gameObject);
+        else DestroyImmediate(child.gameObject);
+    }
+
+    private Sprite ResolveBackgroundSprite()
+    {
+        if (grid != null && grid.GameConfig != null && grid.GameConfig.gameplayBackgroundSprite != null)
+        {
+            return grid.GameConfig.gameplayBackgroundSprite;
+        }
+        return GameVisuals.GetGameplayBackgroundSprite();
+    }
+
+    private void BuildGameplayBackground()
+    {
+        GameObject bgObj = new GameObject("GameplayBackground");
+        bgObj.transform.SetParent(tilesContainer.transform, false);
+        backgroundRenderer = bgObj.AddComponent<SpriteRenderer>();
+        backgroundRenderer.sprite = ResolveBackgroundSprite();
+        backgroundRenderer.sortingOrder = -20;
+        UpdateBackgroundTransform();
+    }
+
+    private void UpdateBackgroundTransform()
+    {
+        if (backgroundRenderer == null || grid == null) return;
+
+        if (backgroundRenderer.sprite == null)
+        {
+            backgroundRenderer.sprite = ResolveBackgroundSprite();
+        }
+        Sprite spr = backgroundRenderer.sprite;
+        if (spr == null) return;
+
+        float sprW = Mathf.Max(0.01f, spr.rect.width / spr.pixelsPerUnit);
+        float sprH = Mathf.Max(0.01f, spr.rect.height / spr.pixelsPerUnit);
+
+        backgroundRenderer.transform.position = new Vector3(
+            transform.position.x,
+            transform.position.y,
+            transform.position.z - (grid.wallThickness * 0.5f) + 0.02f
+        );
+        backgroundRenderer.transform.rotation = Quaternion.identity;
+        backgroundRenderer.transform.localScale = new Vector3(
+            grid.CurrentViewWidth / sprW,
+            grid.CurrentViewHeight / sprH,
+            1f
+        );
+    }
+
+    private void BuildTileOverlays(int rows, int columns)
+    {
+        Sprite tileSprite = GameVisuals.GetSolidWhiteTileSprite();
+        Vector3 tileScale = GetTileOverlayScale();
 
         for (int r = 0; r < rows; r++)
         {
             for (int c = 0; c < columns; c++)
             {
-                GameObject tileObj = tilePrefab != null
-                    ? Instantiate(tilePrefab)
-                    : GameObject.CreatePrimitive(PrimitiveType.Quad);
-
-                tileObj.name = $"Tile_{r}_{c}";
+                GameObject tileObj = new GameObject($"Tile_{r}_{c}");
                 tileObj.transform.SetParent(tilesContainer.transform, true);
-                MaterialCache.DestroyCollider(tileObj);
-
                 tileObj.transform.position = GetTileWorldPosition(r, c, -0.01f);
                 tileObj.transform.rotation = Quaternion.identity;
-                tileObj.transform.localScale = new Vector3(
-                    Mathf.Max(0.1f, grid.TileWidth - grid.tilePadding),
-                    Mathf.Max(0.1f, grid.TileHeight - grid.tilePadding),
-                    1.0f
-                );
+                tileObj.transform.localScale = tileScale;
 
-                Renderer rend = tileObj.GetComponent<Renderer>();
-                if (rend != null)
-                {
-                    rend.sharedMaterial = MaterialCache.GetColoredMaterial(GetBaseTileColor(r, c), 0.35f, wallTemplateMat);
-                }
-                tileRenderers[r, c] = rend;
+                SpriteRenderer sr = tileObj.AddComponent<SpriteRenderer>();
+                sr.sprite = tileSprite;
+                sr.sortingOrder = 2;
+                sr.color = GetBaseTileColor(r, c);
+                tileSprites[r, c] = sr;
             }
         }
-
-        prevHoveredRow = -1;
-        prevHoveredCol = -1;
-        highlightedTiles.Clear();
-
-        BuildDefenseLineMarker(wallTemplateMat);
-        BuildGardenBorderFrame(wallTemplateMat);
-        CreatePreviewGhosts();
     }
 
-    private void BuildDefenseLineMarker(Material templateMat)
+    private Vector3 GetTileOverlayScale()
     {
-        Transform existingLine = transform.Find("DefenseLineMarker");
-        if (existingLine != null)
-        {
-            Destroy(existingLine.gameObject);
-        }
+        return new Vector3(
+            Mathf.Max(0.1f, grid.TileWidth - grid.tilePadding),
+            Mathf.Max(0.1f, grid.TileHeight - grid.tilePadding),
+            1.0f
+        );
+    }
 
-        GameObject defenseLineObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        defenseLineObj.name = "DefenseLineMarker";
-        defenseLineObj.transform.SetParent(transform, true);
-        defenseLineObj.transform.position = new Vector3(
+    private void BuildDefenseLineMarker()
+    {
+        GameObject defenseLineObj = new GameObject("DefenseLineMarker");
+        defenseLineObj.transform.SetParent(tilesContainer.transform, false);
+        defenseLineRenderer = defenseLineObj.AddComponent<SpriteRenderer>();
+        defenseLineRenderer.sprite = GameVisuals.GetSolidWhiteTileSprite();
+        defenseLineRenderer.sortingOrder = 3;
+        defenseLineRenderer.color = new Color(1.0f, 0.22f, 0.26f, 0.58f);
+        UpdateDefenseLineTransform();
+    }
+
+    private void UpdateDefenseLineTransform()
+    {
+        if (defenseLineRenderer == null || grid == null) return;
+
+        float centerY = (grid.GridBottomY + grid.GridTopY) * 0.5f;
+        defenseLineRenderer.transform.position = new Vector3(
             grid.DefenseLineX,
-            transform.position.y,
+            centerY,
             transform.position.z - (grid.wallThickness * 0.5f) - 0.02f
         );
-        defenseLineObj.transform.localScale = new Vector3(0.16f, grid.wallHeight, 1.0f);
-        MaterialCache.DestroyCollider(defenseLineObj);
-        defenseLineObj.GetComponent<Renderer>().sharedMaterial =
-            MaterialCache.GetColoredMaterial(new Color(1.0f, 0.20f, 0.25f, 0.98f), 0.35f, templateMat);
-    }
-
-    private void BuildGardenBorderFrame(Material templateMat)
-    {
-        Transform existingBorder = transform.Find("GardenFrame");
-        if (existingBorder != null) Destroy(existingBorder.gameObject);
-
-        GameObject frameRoot = new GameObject("GardenFrame");
-        frameRoot.transform.SetParent(transform, false);
-
-        Color woodCol = new Color(0.38f, 0.24f, 0.14f);
-        float hw = grid.wallWidth * 0.5f;
-        float hh = grid.wallHeight * 0.5f;
-        float beamThick = 0.28f;
-        float zOffset = -(grid.wallThickness * 0.5f) - 0.03f;
-
-        CreateFrameBeam(frameRoot, new Vector3(0f, hh + beamThick * 0.45f, zOffset), new Vector3(grid.wallWidth + beamThick * 2f, beamThick, 0.15f), woodCol, templateMat);
-        CreateFrameBeam(frameRoot, new Vector3(0f, -hh - beamThick * 0.45f, zOffset), new Vector3(grid.wallWidth + beamThick * 2f, beamThick, 0.15f), woodCol, templateMat);
-        CreateFrameBeam(frameRoot, new Vector3(-hw - beamThick * 0.45f, 0f, zOffset), new Vector3(beamThick, grid.wallHeight, 0.15f), woodCol, templateMat);
-        CreateFrameBeam(frameRoot, new Vector3(hw + beamThick * 0.45f, 0f, zOffset), new Vector3(beamThick, grid.wallHeight, 0.15f), woodCol, templateMat);
-    }
-
-    private void CreateFrameBeam(GameObject parent, Vector3 localPos, Vector3 localScale, Color color, Material templateMat)
-    {
-        GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        beam.name = "FrameBeam";
-        beam.transform.SetParent(parent.transform, false);
-        beam.transform.localPosition = localPos;
-        beam.transform.localScale = localScale;
-        MaterialCache.DestroyCollider(beam);
-        beam.GetComponent<Renderer>().sharedMaterial = MaterialCache.GetColoredMaterial(color, 0.35f, templateMat);
+        defenseLineRenderer.transform.rotation = Quaternion.identity;
+        defenseLineRenderer.transform.localScale = new Vector3(0.06f, grid.GridWorldHeight, 1.0f);
     }
 
     private void CreatePreviewGhosts()
@@ -147,7 +326,9 @@ public class GridBoardRenderer : MonoBehaviour
             {
                 Destroy(previewGhosts[i]);
             }
-            previewGhosts[i] = GameVisuals.CreatePlant((PlantType)i, $"PreviewGhost_{(PlantType)i}", isGhost: true, grid.TileWidth, grid.TileHeight);
+            PlantType pType = (PlantType)i;
+            previewGhosts[i] = GameVisuals.CreatePlant(pType, $"PreviewGhost_{pType}", isGhost: true, grid.TileWidth, grid.TileHeight);
+            grid.FitPlantToCurrentTile(previewGhosts[i], pType);
             if (tilesContainer != null)
             {
                 previewGhosts[i].transform.SetParent(tilesContainer.transform, true);
@@ -161,7 +342,9 @@ public class GridBoardRenderer : MonoBehaviour
             {
                 Destroy(zombiePreviewGhosts[i]);
             }
-            zombiePreviewGhosts[i] = GameVisuals.CreateZombie((ZombieType)i, $"ZombiePreviewGhost_{(ZombieType)i}", isGhost: true, grid.TileWidth, grid.TileHeight);
+            ZombieType zType = (ZombieType)i;
+            zombiePreviewGhosts[i] = GameVisuals.CreateZombie(zType, $"ZombiePreviewGhost_{zType}", isGhost: true, grid.TileWidth, grid.TileHeight);
+            grid.FitZombieToCurrentTile(zombiePreviewGhosts[i], zType);
             if (tilesContainer != null)
             {
                 zombiePreviewGhosts[i].transform.SetParent(tilesContainer.transform, true);
@@ -187,16 +370,23 @@ public class GridBoardRenderer : MonoBehaviour
         if (wallPlane.Raycast(ray, out float enter))
         {
             Vector3 hitPoint = ray.GetPoint(enter);
-            float leftEdge = transform.position.x - (grid.wallWidth * 0.5f);
-            float bottomEdge = transform.position.y - (grid.wallHeight * 0.5f);
+            float localX = hitPoint.x - grid.GridLeftX;
+            float localY = hitPoint.y - grid.GridBottomY;
+            float gridW = grid.GridWorldWidth;
+            float gridH = grid.GridWorldHeight;
 
-            float localX = hitPoint.x - leftEdge;
-            float localY = hitPoint.y - bottomEdge;
-
-            if (localX >= 0f && localX < grid.wallWidth && localY >= 0f && localY < grid.wallHeight)
+            if (localY >= 0f && localY < gridH)
             {
-                hoveredCol = Mathf.Clamp(Mathf.FloorToInt(localX / grid.TileWidth), 0, grid.columns - 1);
-                hoveredRow = Mathf.Clamp(Mathf.FloorToInt(localY / grid.TileHeight), 0, grid.rows - 1);
+                if (localX >= 0f && localX < gridW)
+                {
+                    hoveredCol = Mathf.Clamp(Mathf.FloorToInt(localX / grid.TileWidth), 0, grid.columns - 1);
+                    hoveredRow = Mathf.Clamp(Mathf.FloorToInt(localY / grid.TileHeight), 0, grid.rows - 1);
+                }
+                else if (grid.isZombieSelected && hitPoint.x >= grid.GridRightX && hitPoint.x <= grid.ScreenRightX)
+                {
+                    hoveredCol = grid.columns - 1;
+                    hoveredRow = Mathf.Clamp(Mathf.FloorToInt(localY / grid.TileHeight), 0, grid.rows - 1);
+                }
             }
         }
     }
@@ -228,7 +418,7 @@ public class GridBoardRenderer : MonoBehaviour
         bool canAffordPlant,
         bool canAffordZombie)
     {
-        if (tileRenderers == null || grid == null)
+        if (tileSprites == null || grid == null)
         {
             return;
         }
@@ -261,10 +451,10 @@ public class GridBoardRenderer : MonoBehaviour
                 Vector2Int cell = highlightedTiles[i];
                 if (cell.x >= 0 && cell.x < rows && cell.y >= 0 && cell.y < columns)
                 {
-                    Renderer prevRend = tileRenderers[cell.x, cell.y];
-                    if (prevRend != null)
+                    SpriteRenderer prevSr = tileSprites[cell.x, cell.y];
+                    if (prevSr != null)
                     {
-                        prevRend.sharedMaterial = MaterialCache.GetColoredMaterial(GetBaseTileColor(cell.x, cell.y));
+                        prevSr.color = GetBaseTileColor(cell.x, cell.y);
                     }
                 }
             }
@@ -274,37 +464,44 @@ public class GridBoardRenderer : MonoBehaviour
             {
                 if (isZombieSelected)
                 {
-                    Renderer curRend = tileRenderers[hoveredRow, hoveredCol];
-                    if (curRend != null)
+                    SpriteRenderer curSr = tileSprites[hoveredRow, hoveredCol];
+                    if (curSr != null)
                     {
                         bool allowed = grid.IsColumnAllowedForZombie(hoveredCol);
-                        Color col = allowed ? grid.tileZombieHoverColor : new Color(0.85f, 0.2f, 0.2f, 1.0f);
-                        curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                        curSr.color = allowed
+                            ? new Color(0.82f, 0.38f, 0.98f, 0.38f)
+                            : new Color(1.0f, 0.25f, 0.25f, 0.42f);
                         highlightedTiles.Add(new Vector2Int(hoveredRow, hoveredCol));
                     }
                 }
                 else if (isPlantSelected)
                 {
-                    Color col = canPlacePlant ? grid.tileHoverColor : grid.tileOccupiedColor;
-                    for (int i = 0; i < plantSpanX; i++)
+                    Color col = canPlacePlant
+                        ? new Color(0.45f, 1.0f, 0.45f, 0.36f)
+                        : new Color(1.0f, 0.25f, 0.25f, 0.42f);
+
+                    int highlightCount = canPlacePlant ? plantSpanX : 1;
+                    int highlightStartCol = canPlacePlant ? plantAnchorCol : hoveredCol;
+                    for (int i = 0; i < highlightCount; i++)
                     {
-                        int c = plantAnchorCol + i;
+                        int c = highlightStartCol + i;
                         if (c < 0 || c >= columns) continue;
-                        Renderer curRend = tileRenderers[hoveredRow, c];
-                        if (curRend != null)
+                        SpriteRenderer curSr = tileSprites[hoveredRow, c];
+                        if (curSr != null)
                         {
-                            curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                            curSr.color = col;
                             highlightedTiles.Add(new Vector2Int(hoveredRow, c));
                         }
                     }
                 }
                 else
                 {
-                    Renderer curRend = tileRenderers[hoveredRow, hoveredCol];
-                    if (curRend != null)
+                    SpriteRenderer curSr = tileSprites[hoveredRow, hoveredCol];
+                    if (curSr != null)
                     {
-                        Color col = hoveredOccupied ? grid.tileOccupiedColor : grid.tileHoverColor;
-                        curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                        curSr.color = hoveredOccupied
+                            ? new Color(1.0f, 1.0f, 1.0f, 0.16f)
+                            : new Color(1.0f, 1.0f, 1.0f, 0.10f);
                         highlightedTiles.Add(new Vector2Int(hoveredRow, hoveredCol));
                     }
                 }
@@ -333,7 +530,7 @@ public class GridBoardRenderer : MonoBehaviour
             ghost.SetActive(active);
             if (active)
             {
-                ghost.transform.position = grid.GetPlantFootprintWorldPosition(hoveredRow, plantAnchorCol, plantSpanX, -0.25f);
+                ghost.transform.position = grid.GetPlantVisualWorldPosition(hoveredRow, plantAnchorCol, selectedPlantType, -0.25f);
             }
         }
 
@@ -352,15 +549,15 @@ public class GridBoardRenderer : MonoBehaviour
             ghost.SetActive(active);
             if (active)
             {
-                ghost.transform.position = GetTileWorldPosition(hoveredRow, hoveredCol, -0.3f);
+                ghost.transform.position = grid.GetZombieVisualWorldPosition(hoveredRow, hoveredCol, selectedZombieType, -0.3f);
             }
         }
     }
 
     public Vector3 GetTileWorldPosition(int row, int column, float surfaceZOffset = -0.05f)
     {
-        float leftEdge = transform.position.x - (grid.wallWidth * 0.5f);
-        float bottomEdge = transform.position.y - (grid.wallHeight * 0.5f);
+        float leftEdge = grid.GridLeftX;
+        float bottomEdge = grid.GridBottomY;
 
         float x = leftEdge + (column + 0.5f) * grid.TileWidth;
         float y = bottomEdge + (row + 0.5f) * grid.TileHeight;
@@ -371,12 +568,6 @@ public class GridBoardRenderer : MonoBehaviour
 
     public Color GetBaseTileColor(int row, int col)
     {
-        if (col >= grid.columns - grid.zombieAllowedColumnsFromRight)
-        {
-            return ((row + col) % 2 == 0)
-                ? new Color(0.28f, 0.22f, 0.35f, 1.0f)
-                : new Color(0.20f, 0.16f, 0.28f, 1.0f);
-        }
-        return ((row + col) % 2 == 0) ? grid.tileColorLight : grid.tileColorDark;
+        return Color.clear;
     }
 }

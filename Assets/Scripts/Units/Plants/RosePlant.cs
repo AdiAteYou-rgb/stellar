@@ -18,7 +18,10 @@ public class RosePlant : PlaceholderPlant
             if (actionTimer >= shootInterval)
             {
                 actionTimer = 0f;
-                gridManager.SpawnRoseProjectile(row, transform.position + new Vector3(0.48f, 0.54f, -0.1f));
+                Vector3 muzzleOffset = gridManager != null
+                    ? new Vector3(gridManager.TileWidth * 0.42f, gridManager.TileHeight * 0.46f, -0.1f)
+                    : new Vector3(0.48f, 0.54f, -0.1f);
+                gridManager.SpawnRoseProjectile(row, transform.position + muzzleOffset);
                 GetComponent<PlantBobber>()?.TriggerRecoil(0.25f);
             }
         }

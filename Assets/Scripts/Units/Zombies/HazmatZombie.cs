@@ -59,7 +59,10 @@ public class HazmatZombie : WallZombie
             {
                 hazmatSpitTimer = 0f;
                 hazmatSpitAnimTimer = 0.42f;
-                gridManager.SpawnHazmatAcidProjectile(row, transform.position + new Vector3(-0.55f, 0.18f, -0.1f), hazmatAcidDamage);
+                Vector3 spitOffset = gridManager != null
+                    ? new Vector3(-gridManager.TileWidth * 0.42f, gridManager.TileHeight * 0.44f, -0.1f)
+                    : new Vector3(-0.55f, 0.18f, -0.1f);
+                gridManager.SpawnHazmatAcidProjectile(row, transform.position + spitOffset, hazmatAcidDamage);
             }
         }
 

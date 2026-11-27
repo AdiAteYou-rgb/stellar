@@ -198,19 +198,28 @@ public static class WallSceneSetup
                 MethodInfo getGameViewSize = currentGroup.GetType().GetMethod("GetGameViewSize");
                 int total = (int)getTotalCount.Invoke(currentGroup, null);
 
+                int targetIndex = -1;
                 for (int i = 0; i < total; i++)
                 {
                     object sizeObj = getGameViewSize.Invoke(currentGroup, new object[] { i });
                     PropertyInfo displayTextProp = sizeObj.GetType().GetProperty("displayText");
                     string text = displayTextProp?.GetValue(sizeObj, null) as string;
-                    if (!string.IsNullOrEmpty(text) && text.Contains("16:9"))
+                    if (!string.IsNullOrEmpty(text) && (text.Contains("1280x720") || text.Contains("1280×720")))
                     {
-                        foreach (var gv in gameViews)
-                        {
-                            selectedSizeIndexProp.SetValue(gv, i, null);
-                            gv.Repaint();
-                        }
+                        targetIndex = i;
                         break;
+                    }
+                    if (targetIndex < 0 && !string.IsNullOrEmpty(text) && text.Contains("16:9"))
+                    {
+                        targetIndex = i;
+                    }
+                }
+                if (targetIndex >= 0)
+                {
+                    foreach (var gv in gameViews)
+                    {
+                        selectedSizeIndexProp.SetValue(gv, targetIndex, null);
+                        gv.Repaint();
                     }
                 }
             }

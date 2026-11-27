@@ -1863,16 +1863,22 @@ public class MultiplayerMenuManager : MonoBehaviour
                 return;
             }
 
+            float sx = sw / 1280f;
+            float sy = sh / 720f;
+            float uiScale = Mathf.Clamp(Mathf.Min(sx, sy), 0.50f, 2.2f);
+            s_BannerStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(12f * uiScale));
+            s_SwitchBtnStyle.fontSize = Mathf.Max(9, Mathf.RoundToInt(11f * uiScale));
+
             PlayerRole otherRole = isHost ? joinerRole : hostRole;
             string roleBanner = $"YOU: {localRole.ToString().ToUpper()}  |  OTHER: {otherRole.ToString().ToUpper()}";
 
-            Rect bannerRect = new Rect(sw - 235f, 12f, 220f, 34f);
+            Rect bannerRect = new Rect(sw - 232f * sx, 10f * sy, 220f * sx, 34f * sy);
             DrawPanelBox(bannerRect, new Color(0.08f, 0.12f, 0.18f, 0.92f), new Color(0.35f, 0.75f, 1.0f, 0.75f));
 
-            GUI.Label(new Rect(bannerRect.x + 6f, bannerRect.y + 4f, bannerRect.width - 12f, 26f), roleBanner, s_BannerStyle);
+            GUI.Label(new Rect(bannerRect.x + 6f * sx, bannerRect.y + 4f * sy, bannerRect.width - 12f * sx, 26f * sy), roleBanner, s_BannerStyle);
 
             GUI.backgroundColor = new Color(0.35f, 0.75f, 0.95f);
-            if (GUI.Button(new Rect(sw - 165f, 50f, 150f, 32f), "Switch Role (Test)", s_SwitchBtnStyle))
+            if (GUI.Button(new Rect(sw - 392f * sx, 10f * sy, 150f * sx, 34f * sy), "Switch Role (Test)", s_SwitchBtnStyle))
             {
                 localRole = (localRole == PlayerRole.Plant) ? PlayerRole.Zombie : PlayerRole.Plant;
                 if (gameplayWallGrid != null)

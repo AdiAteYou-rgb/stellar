@@ -17,7 +17,12 @@ MonoBehaviour:
   wallWidth: 16
   wallHeight: 9
   wallThickness: 0.2
-  tilePadding: 0.06
+  tilePadding: 0.03
+  gameplayBackgroundSprite: {fileID: 21300000, guid: a0d2a0f662a7a204c9a20735ae42b15f, type: 3}
+  gridNormalizedLeft: 0.1953125
+  gridNormalizedRight: 0.8125
+  gridNormalizedBottom: 0.030555556
+  gridNormalizedTop: 0.8972222
   matchDuration: 300
   zombieAllowedColumnsFromRight: 2
   startingMoons: 100

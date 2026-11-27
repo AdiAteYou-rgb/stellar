@@ -39,6 +39,12 @@ public class PlantBobber : MonoBehaviour
         positionInitialized = true;
     }
 
+    public void SetBaseScale(Vector3 scale)
+    {
+        initialLocalScale = scale;
+        transform.localScale = scale;
+    }
+
     private void Update()
     {
         if (!Application.isPlaying) return;

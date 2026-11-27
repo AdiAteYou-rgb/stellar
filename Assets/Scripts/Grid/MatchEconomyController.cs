@@ -172,16 +172,15 @@ public class MatchEconomyController : MonoBehaviour
     {
         if (grid == null) return;
 
-        float marginX = 1.2f;
-        float randomX = Random.Range(
-            transform.position.x - grid.wallWidth * 0.5f + marginX,
-            transform.position.x + grid.wallWidth * 0.5f - marginX
-        );
-        float startY = transform.position.y + grid.wallHeight * 0.5f + 0.6f;
-        float landingY = Random.Range(
-            transform.position.y - grid.wallHeight * 0.38f,
-            transform.position.y + grid.wallHeight * 0.25f
-        );
+        float minX = grid.GridLeftX + grid.TileWidth * 0.45f;
+        float maxX = grid.GridLeftX + grid.PlantAllowedColumns * grid.TileWidth - grid.TileWidth * 0.45f;
+        if (maxX <= minX) maxX = minX + 0.1f;
+        float randomX = Random.Range(minX, maxX);
+        float startY = grid.ScreenTopY + 0.6f;
+        float minLandY = grid.GridBottomY + grid.TileHeight * 0.35f;
+        float maxLandY = grid.GridTopY - grid.TileHeight * 0.35f;
+        if (maxLandY <= minLandY) maxLandY = minLandY + 0.1f;
+        float landingY = Random.Range(minLandY, maxLandY);
         float z = transform.position.z - (grid.wallThickness * 0.5f) - 0.45f;
 
         int id = nextMoonId++;

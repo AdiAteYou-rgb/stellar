@@ -35,10 +35,10 @@ public class BambooCannonPlant : PlaceholderPlant
             if (actionTimer >= shootInterval)
             {
                 actionTimer = 0f;
-                Vector3 muzzlePos = transform.position + new Vector3(gridManager.TileWidth * 0.72f, 0.52f, -0.15f);
+                Vector3 muzzlePos = transform.position + new Vector3(gridManager.TileWidth * 0.72f, gridManager.TileHeight * 0.32f, -0.15f);
 
                 float minBoardX = gridManager.DefenseLineX + 0.4f;
-                float maxBoardX = gridManager.transform.position.x + gridManager.wallWidth * 0.5f - 0.3f;
+                float maxBoardX = gridManager.ScreenRightX - 0.3f;
                 Vector3 targetPos = new Vector3(
                     Mathf.Clamp(target.transform.position.x - 0.25f, minBoardX, maxBoardX),
                     target.transform.position.y,

@@ -10,13 +10,128 @@ using UnityEngine;
 public static class GameVisuals
 {
     private static readonly Dictionary<string, Sprite> cachedSprites = new Dictionary<string, Sprite>();
+    private static Sprite s_GameplayBgSprite;
+    private static Sprite s_SolidWhiteTileSprite;
 
     public static Material GetColoredMaterial(Color color, float smoothness = 0.35f)
     {
         return MaterialCache.GetColoredMaterial(color, smoothness);
     }
 
-    // ==================== 2D SPRITE PUBLIC FACTORIES ====================
+    // ==================== 2D SPRITE OPAQUE METRICS & PUBLIC FACTORIES ====================
+
+    public readonly struct SpriteOpaqueMetrics
+    {
+        public readonly float opaqueWidthFrac;
+        public readonly float opaqueHeightFrac;
+        public readonly float visualCenterXFrac;
+        public readonly float visualCenterYFrac;
+        public readonly float pivotXFrac;
+        public readonly float pivotYFrac;
+
+        public SpriteOpaqueMetrics(
+            float opaqueWidthFrac,
+            float opaqueHeightFrac,
+            float visualCenterXFrac,
+            float visualCenterYFrac,
+            float pivotXFrac,
+            float pivotYFrac)
+        {
+            this.opaqueWidthFrac = opaqueWidthFrac;
+            this.opaqueHeightFrac = opaqueHeightFrac;
+            this.visualCenterXFrac = visualCenterXFrac;
+            this.visualCenterYFrac = visualCenterYFrac;
+            this.pivotXFrac = pivotXFrac;
+            this.pivotYFrac = pivotYFrac;
+        }
+    }
+
+    public static SpriteOpaqueMetrics GetPlantOpaqueMetrics(PlantType type)
+    {
+        switch (type)
+        {
+            case PlantType.Moonflower:
+                return new SpriteOpaqueMetrics(0.453f, 0.906f, 0.500f, 0.500f, 0.50f, 0.15f);
+            case PlantType.Rose:
+                return new SpriteOpaqueMetrics(0.645f, 0.801f, 0.486f, 0.439f, 0.50f, 0.15f);
+            case PlantType.Durian:
+                return new SpriteOpaqueMetrics(0.707f, 0.871f, 0.502f, 0.467f, 0.50f, 0.15f);
+            case PlantType.BambooCannon:
+                return new SpriteOpaqueMetrics(0.912f, 0.879f, 0.499f, 0.518f, 0.50f, 0.15f);
+            default:
+                return new SpriteOpaqueMetrics(0.707f, 0.871f, 0.500f, 0.480f, 0.50f, 0.15f);
+        }
+    }
+
+    public static SpriteOpaqueMetrics GetZombieOpaqueMetrics(ZombieType type)
+    {
+        switch (type)
+        {
+            case ZombieType.Buckethead:
+                return new SpriteOpaqueMetrics(0.641f, 0.961f, 0.430f, 0.500f, 0.50f, 0.12f);
+            case ZombieType.Bunny:
+                return new SpriteOpaqueMetrics(0.566f, 0.973f, 0.436f, 0.514f, 0.50f, 0.12f);
+            case ZombieType.Hazmat:
+                return new SpriteOpaqueMetrics(0.598f, 0.871f, 0.443f, 0.459f, 0.50f, 0.12f);
+            case ZombieType.Normal:
+            default:
+                return new SpriteOpaqueMetrics(0.609f, 0.906f, 0.422f, 0.477f, 0.50f, 0.12f);
+        }
+    }
+
+    public static float ComputePlantUniformScale(Sprite spr, PlantType type, float tileWidth, float tileHeight, int spanX)
+    {
+        float canvasW = spr != null ? Mathf.Max(0.01f, spr.rect.width / spr.pixelsPerUnit) : (Mathf.Max(1, spanX) * 2.0f);
+        float canvasH = spr != null ? Mathf.Max(0.01f, spr.rect.height / spr.pixelsPerUnit) : 2.0f;
+        SpriteOpaqueMetrics m = GetPlantOpaqueMetrics(type);
+        float opaqueW = Mathf.Max(0.01f, canvasW * m.opaqueWidthFrac);
+        float opaqueH = Mathf.Max(0.01f, canvasH * m.opaqueHeightFrac);
+
+        float widthFill = (type == PlantType.BambooCannon) ? 0.94f : 0.92f;
+        float heightFill = 0.90f;
+        return Mathf.Min(
+            (tileWidth * Mathf.Max(1, spanX) * widthFill) / opaqueW,
+            (tileHeight * heightFill) / opaqueH
+        );
+    }
+
+    public static Vector2 ComputePlantPivotOffset(Sprite spr, PlantType type, float uniformScale)
+    {
+        float canvasW = spr != null ? Mathf.Max(0.01f, spr.rect.width / spr.pixelsPerUnit) : (type == PlantType.BambooCannon ? 4.0f : 2.0f);
+        float canvasH = spr != null ? Mathf.Max(0.01f, spr.rect.height / spr.pixelsPerUnit) : 2.0f;
+        SpriteOpaqueMetrics m = GetPlantOpaqueMetrics(type);
+        return new Vector2(
+            (m.pivotXFrac - m.visualCenterXFrac) * canvasW * uniformScale,
+            (m.pivotYFrac - m.visualCenterYFrac) * canvasH * uniformScale
+        );
+    }
+
+    public static float ComputeZombieUniformScale(Sprite spr, ZombieType type, float tileWidth, float tileHeight)
+    {
+        float canvasW = spr != null ? Mathf.Max(0.01f, spr.rect.width / spr.pixelsPerUnit) : 2.0f;
+        float canvasH = spr != null ? Mathf.Max(0.01f, spr.rect.height / spr.pixelsPerUnit) : 2.0f;
+        SpriteOpaqueMetrics m = GetZombieOpaqueMetrics(type);
+        float opaqueW = Mathf.Max(0.01f, canvasW * m.opaqueWidthFrac);
+        float opaqueH = Mathf.Max(0.01f, canvasH * m.opaqueHeightFrac);
+
+        float widthFill = 0.92f;
+        float heightFill = 0.88f;
+        return Mathf.Min(
+            (tileWidth * widthFill) / opaqueW,
+            (tileHeight * heightFill) / opaqueH
+        );
+    }
+
+    public static Vector2 ComputeZombiePivotOffset(Sprite spr, ZombieType type, float uniformScale, float tileHeight)
+    {
+        float canvasW = spr != null ? Mathf.Max(0.01f, spr.rect.width / spr.pixelsPerUnit) : 2.0f;
+        float canvasH = spr != null ? Mathf.Max(0.01f, spr.rect.height / spr.pixelsPerUnit) : 2.0f;
+        SpriteOpaqueMetrics m = GetZombieOpaqueMetrics(type);
+        return new Vector2(
+            (m.pivotXFrac - m.visualCenterXFrac) * canvasW * uniformScale,
+            (m.pivotYFrac - m.visualCenterYFrac) * canvasH * uniformScale - tileHeight * 0.02f
+        );
+    }
 
     public static GameObject CreatePlant(PlantType type, string name, bool isGhost, float tileWidth, float tileHeight)
     {
@@ -32,16 +147,8 @@ public static class GameVisuals
             sr.color = new Color(1.0f, 1.0f, 1.0f, 0.55f);
         }
 
-        // Scale sprite to comfortably fit ~92% of the tile height (and fit 2-tile width for BambooCannon)
-        float targetHeight = type == PlantType.BambooCannon ? tileHeight * 0.95f : tileHeight * 0.92f;
-        float sprHeightUnits = spr != null ? (spr.rect.height / spr.pixelsPerUnit) : 1.0f;
-        float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
-        if (type == PlantType.BambooCannon && spr != null)
-        {
-            float sprWidthUnits = spr.rect.width / spr.pixelsPerUnit;
-            float maxScaleByWidth = (tileWidth * 2.0f * 0.94f) / Mathf.Max(0.01f, sprWidthUnits);
-            s = Mathf.Min(s, maxScaleByWidth);
-        }
+        int spanX = type == PlantType.BambooCannon ? 2 : 1;
+        float s = ComputePlantUniformScale(spr, type, tileWidth, tileHeight, spanX);
         root.transform.localScale = new Vector3(s, s, 1.0f);
 
         if (!isGhost)
@@ -96,10 +203,7 @@ public static class GameVisuals
             sr.color = new Color(1.0f, 1.0f, 1.0f, 0.55f);
         }
 
-        // Scale sprite to fit tile height
-        float targetHeight = tileHeight * 0.98f;
-        float sprHeightUnits = spr != null ? (spr.rect.height / spr.pixelsPerUnit) : 1.0f;
-        float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
+        float s = ComputeZombieUniformScale(spr, type, tileWidth, tileHeight);
         root.transform.localScale = new Vector3(s, s, 1.0f);
 
         if (!isGhost && type == ZombieType.Hazmat)
@@ -265,6 +369,57 @@ public static class GameVisuals
     {
         EnsureSpritesLoaded();
         return cachedSprites.TryGetValue("BambooBlast", out var bb) ? bb : null;
+    }
+
+    public static Sprite GetGameplayBackgroundSprite()
+    {
+        if (s_GameplayBgSprite != null) return s_GameplayBgSprite;
+
+        string filePath = Path.Combine("Assets/Sprites", "Gameplay2DBackground.png");
+        if (File.Exists(filePath))
+        {
+            byte[] fileData = File.ReadAllBytes(filePath);
+            Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (tex.LoadImage(fileData))
+            {
+                tex.filterMode = FilterMode.Bilinear;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                s_GameplayBgSprite = Sprite.Create(
+                    tex,
+                    new Rect(0f, 0f, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f),
+                    80f);
+                s_GameplayBgSprite.name = "Gameplay2DBackground";
+                return s_GameplayBgSprite;
+            }
+        }
+
+        return null;
+    }
+
+    public static Sprite GetSolidWhiteTileSprite()
+    {
+        if (s_SolidWhiteTileSprite != null) return s_SolidWhiteTileSprite;
+
+        const int size = 16;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color32[] pixels = new Color32[size * size];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = new Color32(255, 255, 255, 255);
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+
+        s_SolidWhiteTileSprite = Sprite.Create(
+            tex,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size);
+        s_SolidWhiteTileSprite.name = "SolidWhiteTile";
+        return s_SolidWhiteTileSprite;
     }
 
     public static void EnsureSpritesLoaded()

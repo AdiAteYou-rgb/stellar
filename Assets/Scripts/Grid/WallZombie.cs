@@ -86,6 +86,12 @@ public class WallZombie : GridUnitBase
         bobAmp = def.bobAmplitude2D;
     }
 
+    public void SetBaseScale(Vector3 scale)
+    {
+        baseLocalScale = scale;
+        transform.localScale = scale;
+    }
+
     public void MarkClashResolved()
     {
         triggeredClash = true;
