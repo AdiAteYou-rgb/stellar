@@ -8,7 +8,7 @@ using UnityEngine;
 public class MatchEconomyController : MonoBehaviour
 {
     private GridManager grid;
-    private readonly float[] plantCooldownTimers = new float[3];
+    private readonly float[] plantCooldownTimers = new float[PlaceholderPlant.PlantTypeCount];
     private readonly float[] zombieCooldownTimers = new float[4];
 
     private float skyMoonTimer = 0f;
@@ -78,6 +78,7 @@ public class MatchEconomyController : MonoBehaviour
             case PlantType.Moonflower: return grid.moonflowerCost;
             case PlantType.Rose: return grid.roseCost;
             case PlantType.Durian: return grid.durianCost;
+            case PlantType.BambooCannon: return grid.bambooCannonCost;
             default: return grid.GetPlantDefinition(type).cost;
         }
     }
@@ -90,6 +91,7 @@ public class MatchEconomyController : MonoBehaviour
             case PlantType.Moonflower: return grid.moonflowerCooldown;
             case PlantType.Rose: return grid.roseCooldown;
             case PlantType.Durian: return grid.durianCooldown;
+            case PlantType.BambooCannon: return grid.bambooCannonCooldown;
             default: return grid.GetPlantDefinition(type).cooldown;
         }
     }

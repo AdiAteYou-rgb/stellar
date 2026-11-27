@@ -250,6 +250,45 @@ public static class ArenaModelFactory
             CreatePart(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 0.28f, 0f), Quaternion.identity, new Vector3(0.95f, 0.95f, 0.95f), MaterialCache.GetColoredMaterial(new Color(0.95f, 0.18f, 0.32f)));
             CreatePart(PrimitiveType.Cylinder, "Barrel", root.transform, new Vector3(0f, 0.28f, 0.52f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.42f, 0.30f, 0.42f), MaterialCache.GetColoredMaterial(new Color(0.8f, 0.12f, 0.25f)));
         }
+        else if (type == PlantType.BambooCannon)
+        {
+            Material bambooGreen = MaterialCache.GetColoredMaterial(new Color(0.18f, 0.72f, 0.34f));
+            Material bambooLight = MaterialCache.GetColoredMaterial(new Color(0.32f, 0.85f, 0.42f));
+            Material woodMat = MaterialCache.GetColoredMaterial(new Color(0.45f, 0.32f, 0.16f));
+            Material brassMat = MaterialCache.GetColoredMaterial(new Color(0.92f, 0.72f, 0.18f));
+            Material boreMat = MaterialCache.GetColoredMaterial(new Color(0.10f, 0.08f, 0.06f));
+            Material flameMat = MaterialCache.GetColoredMaterial(new Color(1.0f, 0.58f, 0.12f));
+            Material eyeWhiteMat = MaterialCache.GetColoredMaterial(Color.white);
+            Material pupilMat = MaterialCache.GetColoredMaterial(new Color(0.08f, 0.10f, 0.08f));
+
+            // Sturdy trestle legs & cradle
+            CreatePart(PrimitiveType.Cube, "RearLegL", root.transform, new Vector3(-0.34f, -0.52f, -0.45f), Quaternion.Euler(14f, 0f, -14f), new Vector3(0.16f, 0.92f, 0.16f), woodMat);
+            CreatePart(PrimitiveType.Cube, "RearLegR", root.transform, new Vector3(0.34f, -0.52f, -0.45f), Quaternion.Euler(14f, 0f, 14f), new Vector3(0.16f, 0.92f, 0.16f), woodMat);
+            CreatePart(PrimitiveType.Cube, "FrontLegL", root.transform, new Vector3(-0.34f, -0.52f, 0.45f), Quaternion.Euler(-14f, 0f, -14f), new Vector3(0.16f, 0.92f, 0.16f), woodMat);
+            CreatePart(PrimitiveType.Cube, "FrontLegR", root.transform, new Vector3(0.34f, -0.52f, 0.45f), Quaternion.Euler(-14f, 0f, 14f), new Vector3(0.16f, 0.92f, 0.16f), woodMat);
+            CreatePart(PrimitiveType.Cube, "BaseCradle", root.transform, new Vector3(0f, -0.18f, 0f), Quaternion.identity, new Vector3(0.58f, 0.24f, 0.96f), woodMat);
+
+            // Segmented horizontal bamboo cannon barrel along +Z
+            CreatePart(PrimitiveType.Cylinder, "BarrelRear", root.transform, new Vector3(0f, 0.18f, -0.62f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.76f, 0.40f, 0.76f), bambooGreen);
+            CreatePart(PrimitiveType.Cylinder, "BarrelMid", root.transform, new Vector3(0f, 0.18f, 0.02f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.78f, 0.42f, 0.78f), bambooLight);
+            CreatePart(PrimitiveType.Cylinder, "BarrelFront", root.transform, new Vector3(0f, 0.18f, 0.66f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.82f, 0.42f, 0.82f), bambooGreen);
+
+            // Golden brass reinforcement rings & dark muzzle bore
+            CreatePart(PrimitiveType.Cylinder, "BandRear", root.transform, new Vector3(0f, 0.18f, -0.28f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.86f, 0.07f, 0.86f), brassMat);
+            CreatePart(PrimitiveType.Cylinder, "BandMid", root.transform, new Vector3(0f, 0.18f, 0.34f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.86f, 0.07f, 0.86f), brassMat);
+            CreatePart(PrimitiveType.Cylinder, "BandMuzzle", root.transform, new Vector3(0f, 0.18f, 1.06f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.92f, 0.09f, 0.92f), brassMat);
+            CreatePart(PrimitiveType.Cylinder, "MuzzleBore", root.transform, new Vector3(0f, 0.18f, 1.13f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.64f, 0.03f, 0.64f), boreMat);
+
+            // Side warrior eyes & rear flame fuse + leaves
+            CreatePart(PrimitiveType.Sphere, "LeftEye", root.transform, new Vector3(-0.34f, 0.34f, 0.72f), Quaternion.identity, new Vector3(0.18f, 0.22f, 0.20f), eyeWhiteMat);
+            CreatePart(PrimitiveType.Sphere, "LeftPupil", root.transform, new Vector3(-0.40f, 0.34f, 0.78f), Quaternion.identity, new Vector3(0.09f, 0.11f, 0.10f), pupilMat);
+            CreatePart(PrimitiveType.Sphere, "RightEye", root.transform, new Vector3(0.34f, 0.34f, 0.72f), Quaternion.identity, new Vector3(0.18f, 0.22f, 0.20f), eyeWhiteMat);
+            CreatePart(PrimitiveType.Sphere, "RightPupil", root.transform, new Vector3(0.40f, 0.34f, 0.78f), Quaternion.identity, new Vector3(0.09f, 0.11f, 0.10f), pupilMat);
+            CreatePart(PrimitiveType.Cylinder, "RearFuseStem", root.transform, new Vector3(0f, 0.56f, -1.02f), Quaternion.Euler(-22f, 0f, 0f), new Vector3(0.08f, 0.28f, 0.08f), woodMat);
+            CreatePart(PrimitiveType.Sphere, "RearFuseFlame", root.transform, new Vector3(0f, 0.84f, -1.12f), Quaternion.identity, new Vector3(0.28f, 0.34f, 0.28f), flameMat);
+            CreatePart(PrimitiveType.Cube, "LeafL", root.transform, new Vector3(-0.46f, 0.52f, 0.10f), Quaternion.Euler(15f, -20f, 38f), new Vector3(0.34f, 0.05f, 0.18f), bambooLight);
+            CreatePart(PrimitiveType.Cube, "LeafR", root.transform, new Vector3(0.46f, 0.52f, 0.10f), Quaternion.Euler(15f, 20f, -38f), new Vector3(0.34f, 0.05f, 0.18f), bambooLight);
+        }
         else
         {
             GameObject modelObj = new GameObject("DurianModel");
@@ -382,6 +421,27 @@ public static class ArenaModelFactory
         CreatePart(PrimitiveType.Cylinder, "Barrel", root.transform, new Vector3(0f, 0.01f, 0.30f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.07f, 0.18f, 0.07f), darkMetalMat);
         CreatePart(PrimitiveType.Cylinder, "Muzzle", root.transform, new Vector3(0f, 0.01f, 0.47f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.095f, 0.03f, 0.095f), acidCoreMat);
         CreatePart(PrimitiveType.Sphere, "Glove", root.transform, new Vector3(0f, -0.09f, -0.06f), Quaternion.identity, new Vector3(0.12f, 0.12f, 0.14f), darkMetalMat);
+
+        return root;
+    }
+
+    public static GameObject CreateLocalBambooCannonPovVisual(Transform parent)
+    {
+        GameObject root = new GameObject("LocalBambooCannonPOV");
+        root.transform.SetParent(parent, true);
+
+        Material bambooMat = MaterialCache.GetColoredMaterial(new Color(0.18f, 0.72f, 0.34f));
+        Material bambooLightMat = MaterialCache.GetColoredMaterial(new Color(0.34f, 0.86f, 0.44f));
+        Material brassMat = MaterialCache.GetColoredMaterial(new Color(0.92f, 0.72f, 0.18f));
+        Material boreMat = MaterialCache.GetColoredMaterial(new Color(0.10f, 0.08f, 0.06f));
+        Material flameMat = MaterialCache.GetColoredMaterial(new Color(1.0f, 0.62f, 0.14f));
+
+        CreatePart(PrimitiveType.Cylinder, "BarrelBody", root.transform, new Vector3(0f, 0f, 0.05f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.24f, 0.34f, 0.24f), bambooMat);
+        CreatePart(PrimitiveType.Cylinder, "MidBand", root.transform, new Vector3(0f, 0f, 0.06f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.27f, 0.04f, 0.27f), brassMat);
+        CreatePart(PrimitiveType.Cylinder, "MuzzleBand", root.transform, new Vector3(0f, 0f, 0.38f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.28f, 0.045f, 0.28f), brassMat);
+        CreatePart(PrimitiveType.Cylinder, "MuzzleBore", root.transform, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.18f, 0.02f, 0.18f), boreMat);
+        CreatePart(PrimitiveType.Sphere, "FuseSpark", root.transform, new Vector3(-0.04f, 0.14f, -0.20f), Quaternion.identity, new Vector3(0.08f, 0.10f, 0.08f), flameMat);
+        CreatePart(PrimitiveType.Cube, "SideLeaf", root.transform, new Vector3(-0.13f, 0.08f, 0.16f), Quaternion.Euler(10f, -15f, 35f), new Vector3(0.12f, 0.025f, 0.06f), bambooLightMat);
 
         return root;
     }

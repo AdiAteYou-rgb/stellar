@@ -41,10 +41,13 @@ MonoBehaviour:
   collectibleMoonPrefab: {fileID: 108532115625683861, guid: 5ead577b1153f634c82fdbde47365477, type: 3}
   roseProjectilePrefab: {fileID: 1761246414295145499, guid: b1cff3acb7d0a3c46a50054bdaf0faa3, type: 3}
   hazmatAcidProjectilePrefab: {fileID: 8063097226524469159, guid: 44641587f96cae54a8589926976c8493, type: 3}
+  bambooShellProjectilePrefab: {fileID: 5179315539759645871, guid: f62d2fbb7f847c0459c1155c99197f5d, type: 3}
+  bambooBlastFxPrefab: {fileID: 6849189140578778018, guid: 668fba5a21048144fab92a2f87ad279c, type: 3}
   plantDefinitions:
   - {fileID: 11400000, guid: 21b2dc04fe0daaa4b89a3534a3eec775, type: 2}
   - {fileID: 11400000, guid: ecacff108eb43cc4c98fac0ed933e395, type: 2}
   - {fileID: 11400000, guid: 0759139272ace49458dc928ba05756bf, type: 2}
+  - {fileID: 11400000, guid: 1b3d1063b3a5e5d4690844fbfbcab760, type: 2}
   zombieDefinitions:
   - {fileID: 11400000, guid: 4a9eb5e0ad17a744abbbdde072ad28e4, type: 2}
   - {fileID: 11400000, guid: 6534a03c7043747459e8d426016eb0f9, type: 2}

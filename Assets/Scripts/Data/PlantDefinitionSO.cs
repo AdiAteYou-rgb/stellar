@@ -9,11 +9,15 @@ public class PlantDefinitionSO : UnitDefinitionSO
 {
     [Header("Plant Specifics")]
     public PlantType plantType = PlantType.Moonflower;
+    [Tooltip("Number of horizontal grid tiles occupied by this plant.")]
+    public int tileSpanX = 1;
 
     [Header("2D Behavior Settings")]
-    [Tooltip("Moon production interval for Moonflower, or shoot interval for Rose.")]
+    [Tooltip("Moon production interval for Moonflower, or shoot interval for Rose / Bamboo Cannon.")]
     public float actionInterval2D = 15.0f;
     public int moonProduceAmount = 50;
+    public int projectileDamage2D = 55;
+    public float splashRadius2D = 2.6f;
 
     [Header("3D Arena Special Parameters")]
     public float chargeDuration = 0.25f;
@@ -75,6 +79,32 @@ public class PlantDefinitionSO : UnitDefinitionSO
                 def.arenaAbilityHint = "[L-Click] Hitscan Thorn (25 DMG)  •  [R-Click / E] Heavy Thorn Volley (45 DMG)";
                 def.primaryHitscanConfig = new HitscanAttackConfig("Rose Thorn", true, 65f);
                 def.secondaryHitscanConfig = new HitscanAttackConfig("Rose Heavy Volley", true, 65f);
+                break;
+
+            case PlantType.BambooCannon:
+                def.name = "BambooCannonData";
+                def.displayName = "Bamboo [4]";
+                def.tileSpanX = 2;
+                def.cost = 200;
+                def.cooldown = 15.0f;
+                def.maxHealth2D = 220;
+                def.maxArenaHP = 220;
+                def.arenaSpeedMultiplier = 0.90f;
+                def.buttonReadyTint = new Color(0.45f, 0.92f, 0.35f);
+                def.actionInterval2D = 3.4f;
+                def.projectileDamage2D = 55;
+                def.splashRadius2D = 2.6f;
+                def.burstRadius = 5.2f;
+                def.stunDuration = 1.2f;
+                def.primaryAbilityTitle = "Bamboo Slug [LMB]\n34 DMG";
+                def.primaryAbilityDamage = 34;
+                def.primaryAbilityCooldown = 1.15f;
+                def.secondaryAbilityTitle = "Mortar Blast [RMB/E]\n52 DMG • AoE+Stun";
+                def.secondaryAbilityDamage = 52;
+                def.secondaryAbilityCooldown = 6.5f;
+                def.arenaAbilityHint = "[L-Click] Bamboo Slug (34 DMG)  •  [R-Click / E] Concussion Mortar (52 DMG Direct / AoE Splash + Knockback + 1.2s Stun)";
+                def.primaryHitscanConfig = new HitscanAttackConfig("Bamboo Slug", true, 65f);
+                def.secondaryHitscanConfig = new HitscanAttackConfig("Bamboo Mortar", true, 60f);
                 break;
 
             case PlantType.Durian:

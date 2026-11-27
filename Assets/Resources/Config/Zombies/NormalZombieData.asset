@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3470a6fbc84cdf045b5cea42e07d593a, type: 3}
   m_Name: NormalZombieData
   m_EditorClassIdentifier: Assembly-CSharp::ZombieDefinitionSO
-  displayName: 'Zombie [4]'
+  displayName: 'Zombie [5]'
   cost: 50
   cooldown: 5
   buttonReadyTint: {r: 0.68, g: 0.42, b: 0.88, a: 1}

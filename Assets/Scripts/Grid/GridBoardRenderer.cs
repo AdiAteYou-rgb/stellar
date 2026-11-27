@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -9,15 +10,18 @@ public class GridBoardRenderer : MonoBehaviour
     private GridManager grid;
     private GameObject tilesContainer;
     private Renderer[,] tileRenderers;
-    private readonly GameObject[] previewGhosts = new GameObject[3];
+    private readonly GameObject[] previewGhosts = new GameObject[PlaceholderPlant.PlantTypeCount];
     private readonly GameObject[] zombiePreviewGhosts = new GameObject[4];
+    private readonly List<Vector2Int> highlightedTiles = new List<Vector2Int>();
 
     private int hoveredRow = -1;
     private int hoveredCol = -1;
     private int prevHoveredRow = -1;
     private int prevHoveredCol = -1;
+    private bool prevIsPlantSelected = false;
+    private PlantType prevSelectedPlantType = PlantType.Moonflower;
     private bool prevIsZombieSelected = false;
-    private bool prevHoveredOccupied = false;
+    private bool prevCanPlaceOrOccupied = false;
 
     public GameObject TilesContainer => tilesContainer;
     public int HoveredRow => hoveredRow;
@@ -75,6 +79,7 @@ public class GridBoardRenderer : MonoBehaviour
 
         prevHoveredRow = -1;
         prevHoveredCol = -1;
+        highlightedTiles.Clear();
 
         BuildDefenseLineMarker(wallTemplateMat);
         BuildGardenBorderFrame(wallTemplateMat);
@@ -230,49 +235,94 @@ public class GridBoardRenderer : MonoBehaviour
 
         int rows = grid.rows;
         int columns = grid.columns;
-        bool hoveredOccupied = hoveredRow >= 0 && hoveredRow < rows && hoveredCol >= 0 && hoveredCol < columns && placedPlants[hoveredRow, hoveredCol] != null;
 
-        if (hoveredRow != prevHoveredRow || hoveredCol != prevHoveredCol || isZombieSelected != prevIsZombieSelected || hoveredOccupied != prevHoveredOccupied)
+        bool canPlacePlant = false;
+        int plantSpanX = 1;
+        int plantAnchorCol = hoveredCol;
+        if (isPlantSelected && hoveredRow >= 0 && hoveredCol >= 0)
         {
-            if (prevHoveredRow >= 0 && prevHoveredRow < rows && prevHoveredCol >= 0 && prevHoveredCol < columns)
+            plantSpanX = grid.GetPlantTileSpanX(selectedPlantType);
+            plantAnchorCol = grid.GetPlacementAnchorCol(hoveredCol, selectedPlantType);
+            canPlacePlant = grid.CanPlacePlantAt(hoveredRow, plantAnchorCol, selectedPlantType);
+        }
+
+        bool hoveredOccupied = hoveredRow >= 0 && hoveredRow < rows && hoveredCol >= 0 && hoveredCol < columns && placedPlants[hoveredRow, hoveredCol] != null;
+        bool stateFlag = isPlantSelected ? canPlacePlant : hoveredOccupied;
+
+        if (hoveredRow != prevHoveredRow
+            || hoveredCol != prevHoveredCol
+            || isPlantSelected != prevIsPlantSelected
+            || selectedPlantType != prevSelectedPlantType
+            || isZombieSelected != prevIsZombieSelected
+            || stateFlag != prevCanPlaceOrOccupied)
+        {
+            for (int i = 0; i < highlightedTiles.Count; i++)
             {
-                Renderer prevRend = tileRenderers[prevHoveredRow, prevHoveredCol];
-                if (prevRend != null)
+                Vector2Int cell = highlightedTiles[i];
+                if (cell.x >= 0 && cell.x < rows && cell.y >= 0 && cell.y < columns)
                 {
-                    prevRend.sharedMaterial = MaterialCache.GetColoredMaterial(GetBaseTileColor(prevHoveredRow, prevHoveredCol));
+                    Renderer prevRend = tileRenderers[cell.x, cell.y];
+                    if (prevRend != null)
+                    {
+                        prevRend.sharedMaterial = MaterialCache.GetColoredMaterial(GetBaseTileColor(cell.x, cell.y));
+                    }
                 }
             }
+            highlightedTiles.Clear();
 
             if (hoveredRow >= 0 && hoveredRow < rows && hoveredCol >= 0 && hoveredCol < columns)
             {
-                Renderer curRend = tileRenderers[hoveredRow, hoveredCol];
-                if (curRend != null)
+                if (isZombieSelected)
                 {
-                    Color col;
-                    if (isZombieSelected)
+                    Renderer curRend = tileRenderers[hoveredRow, hoveredCol];
+                    if (curRend != null)
                     {
                         bool allowed = grid.IsColumnAllowedForZombie(hoveredCol);
-                        col = allowed ? grid.tileZombieHoverColor : new Color(0.85f, 0.2f, 0.2f, 1.0f);
+                        Color col = allowed ? grid.tileZombieHoverColor : new Color(0.85f, 0.2f, 0.2f, 1.0f);
+                        curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                        highlightedTiles.Add(new Vector2Int(hoveredRow, hoveredCol));
                     }
-                    else
+                }
+                else if (isPlantSelected)
+                {
+                    Color col = canPlacePlant ? grid.tileHoverColor : grid.tileOccupiedColor;
+                    for (int i = 0; i < plantSpanX; i++)
                     {
-                        col = hoveredOccupied ? grid.tileOccupiedColor : grid.tileHoverColor;
+                        int c = plantAnchorCol + i;
+                        if (c < 0 || c >= columns) continue;
+                        Renderer curRend = tileRenderers[hoveredRow, c];
+                        if (curRend != null)
+                        {
+                            curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                            highlightedTiles.Add(new Vector2Int(hoveredRow, c));
+                        }
                     }
-                    curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                }
+                else
+                {
+                    Renderer curRend = tileRenderers[hoveredRow, hoveredCol];
+                    if (curRend != null)
+                    {
+                        Color col = hoveredOccupied ? grid.tileOccupiedColor : grid.tileHoverColor;
+                        curRend.sharedMaterial = MaterialCache.GetColoredMaterial(col);
+                        highlightedTiles.Add(new Vector2Int(hoveredRow, hoveredCol));
+                    }
                 }
             }
 
             prevHoveredRow = hoveredRow;
             prevHoveredCol = hoveredCol;
+            prevIsPlantSelected = isPlantSelected;
+            prevSelectedPlantType = selectedPlantType;
             prevIsZombieSelected = isZombieSelected;
-            prevHoveredOccupied = hoveredOccupied;
+            prevCanPlaceOrOccupied = stateFlag;
         }
 
         bool showPlantGhost = isPlantSelected
                               && canAffordPlant
                               && hoveredRow >= 0
                               && hoveredCol >= 0
-                              && placedPlants[hoveredRow, hoveredCol] == null;
+                              && canPlacePlant;
 
         for (int i = 0; i < previewGhosts.Length; i++)
         {
@@ -283,7 +333,7 @@ public class GridBoardRenderer : MonoBehaviour
             ghost.SetActive(active);
             if (active)
             {
-                ghost.transform.position = GetTileWorldPosition(hoveredRow, hoveredCol, -0.25f);
+                ghost.transform.position = grid.GetPlantFootprintWorldPosition(hoveredRow, plantAnchorCol, plantSpanX, -0.25f);
             }
         }
 

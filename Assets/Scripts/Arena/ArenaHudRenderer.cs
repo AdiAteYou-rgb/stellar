@@ -70,8 +70,9 @@ public class ArenaHudRenderer
         float cy = sh * 0.5f;
 
         string zombieDisplayName = GetZombieDisplayName(state.activeZombie);
-        string myTitle = state.isZombie ? $"YOU ({zombieDisplayName})" : $"YOU ({state.activePlant.ToString().ToUpper()})";
-        string oppTitle = state.isZombie ? $"OPPONENT ({state.activePlant.ToString().ToUpper()})" : $"OPPONENT ({zombieDisplayName})";
+        string plantDisplayName = GetPlantDisplayName(state.activePlant);
+        string myTitle = state.isZombie ? $"YOU ({zombieDisplayName})" : $"YOU ({plantDisplayName})";
+        string oppTitle = state.isZombie ? $"OPPONENT ({plantDisplayName})" : $"OPPONENT ({zombieDisplayName})";
 
         GetAbilityStrings(state, out string abilityHint, out string primaryTitle, out string secondaryTitle);
 
@@ -128,6 +129,12 @@ public class ArenaHudRenderer
         }
 
         GUI.backgroundColor = prevBg;
+    }
+
+    private static string GetPlantDisplayName(PlantType type)
+    {
+        if (type == PlantType.BambooCannon) return "BAMBOO CANNON";
+        return type.ToString().ToUpper();
     }
 
     private static string GetZombieDisplayName(ZombieType type)
@@ -258,7 +265,7 @@ public class ArenaHudRenderer
         {
             GUI.backgroundColor = new Color(0.28f, 0.08f, 0.05f, 0.94f);
             GUI.Box(new Rect(cx - 250f, cy - 95f, 500f, 46f),
-                $"⚡ IMMOBILIZED BY DURIAN! ({state.playerController.immobilizedTimer:F1}s) — Movement & Attacks Locked ⚡", s_StunStyle);
+                $"⚡ IMMOBILIZED! ({state.playerController.immobilizedTimer:F1}s) — Movement & Attacks Locked ⚡", s_StunStyle);
         }
         else if (state.localAbilityLockTimer > 0f)
         {

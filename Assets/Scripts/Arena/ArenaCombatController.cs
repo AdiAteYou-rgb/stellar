@@ -105,6 +105,8 @@ public class ArenaCombatController : MonoBehaviour
 
     private float hazmatGunRecoilTimer = 0f;
     private GameObject localHazmatPovVisual;
+    private float bambooCannonRecoilTimer = 0f;
+    private GameObject localBambooCannonPovVisual;
 
     private bool arenaResolving = false;
     private bool arenaZombieWon = false;
@@ -457,10 +459,14 @@ public class ArenaCombatController : MonoBehaviour
         arenaSecondaryCooldownTimer = 0f;
         arenaSecondaryMaxCooldown = (!isZombie && activePlant == PlantType.Moonflower)
             ? grid.moonflowerBurstCooldown
-            : ((isZombie && activeZombie == ZombieType.Hazmat) ? grid.hazmatSludgeCooldown : 5.0f);
+            : ((!isZombie && activePlant == PlantType.BambooCannon)
+                ? grid.bambooMortarCooldown
+                : ((isZombie && activeZombie == ZombieType.Hazmat) ? grid.hazmatSludgeCooldown : 5.0f));
 
         hazmatGunRecoilTimer = 0f;
         localHazmatPovVisual = null;
+        bambooCannonRecoilTimer = 0f;
+        localBambooCannonPovVisual = null;
         isChargingRoseThorn = false;
         roseThornChargeTimer = 0f;
         isDurianRollingLocal = false;
@@ -629,6 +635,11 @@ public class ArenaCombatController : MonoBehaviour
         {
             Destroy(localHazmatPovVisual);
             localHazmatPovVisual = null;
+        }
+        if (localBambooCannonPovVisual != null)
+        {
+            Destroy(localBambooCannonPovVisual);
+            localBambooCannonPovVisual = null;
         }
         if (localDurianShadowVisual != null)
         {
@@ -1067,6 +1078,16 @@ public class ArenaCombatController : MonoBehaviour
             DispatchHitscanVisuals(grid.GetHazmatSludgeBlastConfig(), startPos, endPos, false);
             ArenaVfxFactory.SpawnAcidExplosion(arena3DRoot.transform, endPos);
         }
+        else if (fxType == "BAMBOO_SLUG")
+        {
+            DispatchHitscanVisuals(grid.GetBambooSlugConfig(), startPos, endPos, false);
+            ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot.transform, endPos, 2.2f);
+        }
+        else if (fxType == "BAMBOO_MORTAR")
+        {
+            DispatchHitscanVisuals(grid.GetBambooMortarConfig(), startPos, endPos, false);
+            ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot.transform, endPos, 4.6f);
+        }
     }
 
     // ==================== COMBAT LOOP & ABILITIES ====================
@@ -1118,10 +1139,14 @@ public class ArenaCombatController : MonoBehaviour
                 grid.moonflowerBurstRadius,
                 grid.moonflowerBurstDamage,
                 grid.hazmatDisruptDuration,
+                grid.bambooMortarRadius,
+                grid.bambooMortarSplashDamage,
                 grid.GetMoonflowerSolarBoltConfig(),
                 grid.GetRoseThornConfig(),
                 grid.GetHazmatAcidShotConfig(),
                 grid.GetHazmatSludgeBlastConfig(),
+                grid.GetBambooSlugConfig(),
+                grid.GetBambooMortarConfig(),
                 ref remoteIsBucketParrying,
                 ref remoteIsBunnySliding,
                 (start, target) =>
@@ -1143,6 +1168,10 @@ public class ArenaCombatController : MonoBehaviour
         {
             hazmatGunRecoilTimer = Mathf.Max(0f, hazmatGunRecoilTimer - Time.deltaTime);
         }
+        if (bambooCannonRecoilTimer > 0f)
+        {
+            bambooCannonRecoilTimer = Mathf.Max(0f, bambooCannonRecoilTimer - Time.deltaTime);
+        }
 
         if (isZombie && activeZombie == ZombieType.Hazmat && cam != null)
         {
@@ -1159,6 +1188,23 @@ public class ArenaCombatController : MonoBehaviour
                     + cam.transform.right * 0.34f
                     - cam.transform.up * (0.26f + bobY);
                 localHazmatPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(-recoilBack * 45f, -4f, 0f);
+            }
+        }
+        else if (!isZombie && activePlant == PlantType.BambooCannon && cam != null)
+        {
+            if (localBambooCannonPovVisual == null && arena3DRoot != null)
+            {
+                localBambooCannonPovVisual = ArenaModelFactory.CreateLocalBambooCannonPovVisual(arena3DRoot.transform);
+            }
+            if (localBambooCannonPovVisual != null)
+            {
+                float recoilBack = Mathf.Clamp01(bambooCannonRecoilTimer / 0.36f) * 0.18f;
+                float bobY = Mathf.Sin(Time.time * 3.6f) * 0.008f;
+                localBambooCannonPovVisual.transform.position = cam.transform.position
+                    + cam.transform.forward * (0.58f - recoilBack)
+                    + cam.transform.right * 0.36f
+                    - cam.transform.up * (0.28f + bobY);
+                localBambooCannonPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(-recoilBack * 38f, -5f, 0f);
             }
         }
 
@@ -1434,6 +1480,17 @@ public class ArenaCombatController : MonoBehaviour
                 else if (leftClick && arenaAbilityCooldownTimer <= 0f)
                 {
                     PerformDurianSpikeBash(pc);
+                }
+            }
+            else if (activePlant == PlantType.BambooCannon)
+            {
+                if ((rightClick || keyE) && arenaSecondaryCooldownTimer <= 0f)
+                {
+                    FireBambooMortar(pc);
+                }
+                else if (leftClick && arenaAbilityCooldownTimer <= 0f)
+                {
+                    FireBambooSlug(pc);
                 }
             }
         }
@@ -1842,6 +1899,111 @@ public class ArenaCombatController : MonoBehaviour
             {
                 DealDamageToOpponent(28, "DURIAN SPIKE BASH (28 DMG)!", 0f);
             }
+        }
+    }
+
+    private void FireBambooSlug(PlayerController pc)
+    {
+        arenaAbilityCooldownTimer = 1.15f;
+        arenaPrimaryMaxCooldown = 1.15f;
+        bambooCannonRecoilTimer = 0.22f;
+        Camera aimCam = GetCharacterAimCamera(pc);
+        if (aimCam == null) return;
+
+        Vector3 start = pc.transform.position + new Vector3(0f, 0.50f, 0f) + aimCam.transform.forward * 0.65f + aimCam.transform.right * 0.26f;
+        HitscanResult hitResult = HitscanRayUtility.PerformHitscan(
+            aimCam,
+            start,
+            grid.GetBambooSlugConfig(),
+            IsOpponentHitbox,
+            c => c.GetComponent<PlayerController>() != null);
+
+        grid.NotifyArenaHitscanFired(hitResult);
+        ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot != null ? arena3DRoot.transform : null, hitResult.endPoint, 2.2f);
+        grid.NotifyArenaAbilityFx("BAMBOO_SLUG", start, hitResult.endPoint);
+
+        if (hitResult.hitOpponent)
+        {
+            if (remoteIsBucketParrying)
+            {
+                RegisterArenaParriedByOpponent(34);
+            }
+            else
+            {
+                DealDamageToOpponent(34, "BAMBOO SLUG HIT (34 DMG)!", 0f);
+            }
+        }
+    }
+
+    private void FireBambooMortar(PlayerController pc)
+    {
+        arenaSecondaryCooldownTimer = grid.bambooMortarCooldown;
+        arenaSecondaryMaxCooldown = grid.bambooMortarCooldown;
+        bambooCannonRecoilTimer = 0.36f;
+        Camera aimCam = GetCharacterAimCamera(pc);
+        if (aimCam == null) return;
+
+        Vector3 aimForward = aimCam.transform.forward;
+        Vector3 flatForward = new Vector3(aimForward.x, 0f, aimForward.z);
+        if (flatForward.sqrMagnitude < 0.001f) flatForward = pc.transform.forward;
+        flatForward.Normalize();
+        pc.ApplyKnockback(-flatForward * 3.5f, 1.8f, suppressLandingSlow: true);
+
+        Vector3 start = pc.transform.position + new Vector3(0f, 0.50f, 0f) + aimCam.transform.forward * 0.65f + aimCam.transform.right * 0.26f;
+        HitscanResult hitResult = HitscanRayUtility.PerformHitscan(
+            aimCam,
+            start,
+            grid.GetBambooMortarConfig(),
+            IsOpponentHitbox,
+            c => c.GetComponent<PlayerController>() != null);
+
+        grid.NotifyArenaHitscanFired(hitResult);
+        ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot != null ? arena3DRoot.transform : null, hitResult.endPoint, 4.6f);
+        grid.NotifyArenaAbilityFx("BAMBOO_MORTAR", start, hitResult.endPoint);
+
+        if (remoteArenaAvatar == null) return;
+
+        if (hitResult.hitOpponent)
+        {
+            if (remoteIsBucketParrying)
+            {
+                RegisterArenaParriedByOpponent(grid.bambooMortarDirectDamage);
+                return;
+            }
+
+            remoteImmobilizedTimer = grid.bambooMortarStunDuration;
+            grid.NotifyArenaStun(grid.bambooMortarStunDuration);
+            DealDamageToOpponent(
+                grid.bambooMortarDirectDamage,
+                $"CONCUSSION MORTAR DIRECT! ({grid.bambooMortarDirectDamage} DMG + {grid.bambooMortarStunDuration:F1}s STUN)",
+                grid.bambooMortarStunDuration);
+
+            Vector3 pushDir = remoteArenaAvatar.transform.position - pc.transform.position;
+            pushDir.y = 0f;
+            pushDir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : flatForward;
+            Vector3 kbVel = (pushDir * 8.5f) + (Vector3.up * 5.5f);
+            grid.NotifyArenaKnockback(kbVel);
+            if (!hasRemoteArenaPose) sparringBot.knockbackVelocity = kbVel;
+            return;
+        }
+
+        float dist = Vector3.Distance(hitResult.endPoint, remoteArenaAvatar.transform.position);
+        if (dist <= grid.bambooMortarRadius)
+        {
+            int splashDmg = Mathf.RoundToInt(Mathf.Lerp(grid.bambooMortarSplashDamage, 22f, dist / Mathf.Max(0.1f, grid.bambooMortarRadius)));
+            if (remoteIsBucketParrying)
+            {
+                RegisterArenaParriedByOpponent(splashDmg);
+                return;
+            }
+
+            DealDamageToOpponent(splashDmg, $"MORTAR SPLASH HIT ({splashDmg} DMG)!", 0f);
+            Vector3 pushDir = remoteArenaAvatar.transform.position - hitResult.endPoint;
+            pushDir.y = 0f;
+            pushDir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : flatForward;
+            Vector3 kbVel = (pushDir * 8.5f) + (Vector3.up * 5.5f);
+            grid.NotifyArenaKnockback(kbVel);
+            if (!hasRemoteArenaPose) sparringBot.knockbackVelocity = kbVel;
         }
     }
 

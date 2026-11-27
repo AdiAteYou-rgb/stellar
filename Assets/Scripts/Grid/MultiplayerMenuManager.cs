@@ -1835,7 +1835,7 @@ public class MultiplayerMenuManager : MonoBehaviour
             Rect zombieBoxRect = new Rect(centerX + 20f, centerY - 120f, 370f, 280f);
 
             GUI.backgroundColor = new Color(0.24f, 0.88f, 0.38f);
-            string plantText = "🌿 PLANT DEFENDER\n\n• Protect the 5x8 Garden Wall\n• Harvest Moons from sky & flowers\n• Place Roses to shoot Zombies\n• Place Durians to block lanes\n• Survive for 5:00 to Win!\n\n" + (isHost ? "[ CLICK TO CHOOSE PLANTS ]" : "[ HOST CHOOSES ]");
+            string plantText = "🌿 PLANT DEFENDER\n\n• Protect the 5x8 Garden Wall\n• Harvest Moons from sky & flowers\n• Place Roses & Bamboo Cannons\n• Place Durians to block lanes\n• Survive for 5:00 to Win!\n\n" + (isHost ? "[ CLICK TO CHOOSE PLANTS ]" : "[ HOST CHOOSES ]");
             if (GUI.Button(plantBoxRect, plantText, s_BigBtn))
             {
                 if (isHost)
@@ -1941,13 +1941,14 @@ public class MultiplayerMenuManager : MonoBehaviour
             "• Collect Moons falling from the sky or produced by Moonflowers.\n" +
             "• [1] Moonflower (50 Moons): Produces 50 Moons every 15 seconds.\n" +
             "• [2] Rose (100 Moons): Fires thorn darts whenever zombies enter its lane.\n" +
-            "• [3] Durian (50 Moons): High-HP armored defender that blocks zombie advances.\n\n" +
+            "• [3] Durian (50 Moons): High-HP armored defender that blocks zombie advances.\n" +
+            "• [4] Bamboo Cannon (200 Moons, 2 Tiles): Heavy artillery launching splash shells across lanes.\n\n" +
             "🧟 ZOMBIE INVADER GOAL:\n" +
             "• Earn Brains every 10 seconds. Spawn zombies in the rightmost 2 columns.\n" +
-            "• [4] Zombie (50 Brains): Walks forward toward the red defense line.\n" +
-            "• [5] Buckethead (100 Brains): Heavy 5x HP tank with Iron Bucket Parry in 3D.\n" +
-            "• [6] Bunny Speed (75 Brains): Fast hopping rusher with Bunny Slide in 3D.\n" +
-            "• [7] Hazmat Spitter (100 Brains): Spits ranged acid in 2D & melts tanks in 3D.\n" +
+            "• [5] Zombie (50 Brains): Walks forward toward the red defense line.\n" +
+            "• [6] Buckethead (100 Brains): Heavy 5x HP tank with Iron Bucket Parry in 3D.\n" +
+            "• [7] Bunny Speed (75 Brains): Fast hopping rusher with Bunny Slide in 3D.\n" +
+            "• [8] Hazmat Spitter (100 Brains): Spits ranged acid in 2D & melts tanks in 3D.\n" +
             "• If any Zombie crosses the Red Defense Line on the left, Zombies Win!\n\n" +
             "⚔️ 3D 1v1 ARENA CLASH:\n" +
             "• When a Zombie collides with any Plant, the 2D world pauses immediately!\n" +

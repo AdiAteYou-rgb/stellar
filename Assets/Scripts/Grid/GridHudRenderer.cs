@@ -9,11 +9,12 @@ public class GridHudRenderer : MonoBehaviour
     private GridManager grid;
 
     public readonly Rect MoonBankRect = new Rect(12f, 12f, 106f, 66f);
-    public readonly Rect[] PlantButtonRects = new Rect[3]
+    public readonly Rect[] PlantButtonRects = new Rect[4]
     {
-        new Rect(122f, 12f, 124f, 66f),
-        new Rect(250f, 12f, 124f, 66f),
-        new Rect(378f, 12f, 124f, 66f)
+        new Rect(122f, 12f, 118f, 66f),
+        new Rect(244f, 12f, 118f, 66f),
+        new Rect(366f, 12f, 118f, 66f),
+        new Rect(488f, 12f, 128f, 66f)
     };
     public readonly Rect BrainBankRect = new Rect(12f, 82f, 106f, 66f);
 
@@ -119,7 +120,7 @@ public class GridHudRenderer : MonoBehaviour
         float sw = Screen.width;
 
         float minTimerX = grid.canPlacePlants
-            ? (PlantButtonRects[2].x + PlantButtonRects[2].width + 16f)
+            ? (PlantButtonRects[3].x + PlantButtonRects[3].width + 14f)
             : (grid.canPlaceZombies ? (126f + 4f * 124f + 12f) : 285f);
         float maxTimerX = sw - 245f - 210f;
         float timerX = (maxTimerX > minTimerX) ? (minTimerX + (maxTimerX - minTimerX) * 0.5f) : minTimerX;
@@ -155,6 +156,7 @@ public class GridHudRenderer : MonoBehaviour
             DrawPlantSeedButton(0, PlantType.Moonflower, "Moonflower [1]", grid.moonflowerCost, new Color(0.4f, 0.85f, 1.0f));
             DrawPlantSeedButton(1, PlantType.Rose, "Rose [2]", grid.roseCost, new Color(1.0f, 0.4f, 0.5f));
             DrawPlantSeedButton(2, PlantType.Durian, "Durian [3]", grid.durianCost, new Color(0.9f, 0.78f, 0.3f));
+            DrawPlantSeedButton(3, PlantType.BambooCannon, "Bamboo [4] (2x1)", grid.bambooCannonCost, new Color(0.45f, 0.92f, 0.35f));
         }
 
         if (grid.canPlaceZombies)
@@ -165,10 +167,10 @@ public class GridHudRenderer : MonoBehaviour
             GUI.backgroundColor = new Color(0.24f, 0.10f, 0.28f, 0.95f);
             GUI.Box(actualBrainRect, $"BRAINS\n{grid.currentBrains}", s_BankStyle);
 
-            DrawZombieSeedButton(0, ZombieType.Normal, "Zombie [4]", grid.zombieCost, new Color(0.68f, 0.42f, 0.88f));
-            DrawZombieSeedButton(1, ZombieType.Buckethead, "Buckethead [5]", grid.bucketheadCost, new Color(0.62f, 0.72f, 0.84f));
-            DrawZombieSeedButton(2, ZombieType.Bunny, "Bunny Speed [6]", grid.bunnyCost, new Color(0.22f, 0.86f, 0.84f));
-            DrawZombieSeedButton(3, ZombieType.Hazmat, "Hazmat [7]", grid.hazmatCost, new Color(0.55f, 0.95f, 0.25f));
+            DrawZombieSeedButton(0, ZombieType.Normal, "Zombie [5]", grid.zombieCost, new Color(0.68f, 0.42f, 0.88f));
+            DrawZombieSeedButton(1, ZombieType.Buckethead, "Buckethead [6]", grid.bucketheadCost, new Color(0.62f, 0.72f, 0.84f));
+            DrawZombieSeedButton(2, ZombieType.Bunny, "Bunny Speed [7]", grid.bunnyCost, new Color(0.22f, 0.86f, 0.84f));
+            DrawZombieSeedButton(3, ZombieType.Hazmat, "Hazmat [8]", grid.hazmatCost, new Color(0.55f, 0.95f, 0.25f));
         }
 
         GUI.backgroundColor = prevBg;

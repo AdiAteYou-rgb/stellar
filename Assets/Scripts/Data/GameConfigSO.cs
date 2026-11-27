@@ -55,6 +55,8 @@ public class GameConfigSO : ScriptableObject
     public GameObject collectibleMoonPrefab;
     public GameObject roseProjectilePrefab;
     public GameObject hazmatAcidProjectilePrefab;
+    public GameObject bambooShellProjectilePrefab;
+    public GameObject bambooBlastFxPrefab;
 
     [Header("Unit Definitions")]
     public PlantDefinitionSO[] plantDefinitions = Array.Empty<PlantDefinitionSO>();
@@ -135,7 +137,8 @@ public class GameConfigSO : ScriptableObject
         {
             PlantDefinitionSO.CreateDefault(PlantType.Moonflower),
             PlantDefinitionSO.CreateDefault(PlantType.Rose),
-            PlantDefinitionSO.CreateDefault(PlantType.Durian)
+            PlantDefinitionSO.CreateDefault(PlantType.Durian),
+            PlantDefinitionSO.CreateDefault(PlantType.BambooCannon)
         };
         zombieDefinitions = new[]
         {

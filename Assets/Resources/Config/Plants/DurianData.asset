@@ -34,8 +34,11 @@ MonoBehaviour:
   secondaryAbilityCooldown: 6
   arenaAbilityHint: "[L-Click] Spike Bash (28 DMG)  \u2022  [R-Click / E] Durian Roll (50 DMG + 2.0s Stun)"
   plantType: 2
+  tileSpanX: 1
   actionInterval2D: 15
   moonProduceAmount: 50
+  projectileDamage2D: 55
+  splashRadius2D: 2.6
   chargeDuration: 0.25
   burstRadius: 4.6
   rollDuration: 2.6

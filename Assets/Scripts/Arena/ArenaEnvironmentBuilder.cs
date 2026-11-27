@@ -62,14 +62,15 @@ public static class ArenaEnvironmentBuilder
         avatar.transform.SetPositionAndRotation(remoteSpawn, Quaternion.Euler(0f, localIsPlant ? 180f : 0f, 0f));
         result.remoteArenaAvatar = avatar;
 
+        bool isHeavyPlant = !localIsPlant && (plantType == PlantType.Durian || plantType == PlantType.BambooCannon);
         CapsuleCollider bodyHitbox = avatar.AddComponent<CapsuleCollider>();
         bodyHitbox.height = 2.0f;
-        bodyHitbox.radius = (!localIsPlant && plantType == PlantType.Durian) ? 0.78f : 0.58f;
+        bodyHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.78f : 0.72f) : 0.58f;
         bodyHitbox.center = Vector3.zero;
         result.remoteBodyHitbox = bodyHitbox;
 
         SphereCollider headHitbox = avatar.AddComponent<SphereCollider>();
-        headHitbox.radius = (!localIsPlant && plantType == PlantType.Durian) ? 0.72f : 0.52f;
+        headHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.72f : 0.62f) : 0.52f;
         headHitbox.center = new Vector3(0f, 0.35f, 0f);
         result.remoteHeadHitbox = headHitbox;
 
@@ -88,7 +89,7 @@ public static class ArenaEnvironmentBuilder
         else
         {
             visual = ArenaModelFactory.Create3DPlantModel(plantType, $"Visual_3D_{plantType}", config);
-            result.opponentName = $"{plantType.ToString().ToUpper()} PLAYER";
+            result.opponentName = plantType == PlantType.BambooCannon ? "BAMBOO CANNON PLAYER" : $"{plantType.ToString().ToUpper()} PLAYER";
             result.remoteZombieVisualRoot = null;
             result.remotePlantVisualRoot = visual.transform;
         }

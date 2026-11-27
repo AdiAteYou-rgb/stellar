@@ -40,6 +40,7 @@ public static class ProjectAssetGenerator
         GameObject mfPrefab2D = CreatePlantPrefab2D(PlantType.Moonflower, "Plant_Moonflower", "Assets/Sprites/Moonflower.png");
         GameObject rosePrefab2D = CreatePlantPrefab2D(PlantType.Rose, "Plant_Rose", "Assets/Sprites/Rose.png");
         GameObject durianPrefab2D = CreatePlantPrefab2D(PlantType.Durian, "Plant_Durian", "Assets/Sprites/Durian.png");
+        GameObject bambooPrefab2D = CreatePlantPrefab2D(PlantType.BambooCannon, "Plant_BambooCannon", "Assets/Sprites/BambooCannon.png");
 
         GameObject zNormalPrefab2D = CreateZombiePrefab2D(ZombieType.Normal, "Zombie_Normal", "Assets/Sprites/Zombie.png");
         GameObject zBucketPrefab2D = CreateZombiePrefab2D(ZombieType.Buckethead, "Zombie_Buckethead", "Assets/Sprites/BucketheadZombie.png");
@@ -49,6 +50,8 @@ public static class ProjectAssetGenerator
         // 2. Generate Projectile, Collectible, and Grid Tile Prefabs
         GameObject roseProjPrefab = CreateProjectilePrefab("Projectile_RoseThorn", "Assets/Sprites/RoseProjectile.png", 0.35f, 20, true);
         GameObject acidProjPrefab = CreateProjectilePrefab("Projectile_HazmatAcid", "Assets/Sprites/AcidProjectile.png", 0.36f, 21, false);
+        GameObject bambooShellPrefab = CreateBambooShellPrefab();
+        GameObject bambooBlastPrefab = CreateBambooBlastPrefab();
         GameObject moonPrefab = CreateMoonPrefab();
         GameObject tilePrefab = CreateTilePrefab(materialAssetCache);
 
@@ -56,6 +59,7 @@ public static class ProjectAssetGenerator
         GameObject mfPrefab3D = CreateArena3DPlantPrefab(PlantType.Moonflower, "Arena3D_Plant_Moonflower", materialAssetCache);
         GameObject rosePrefab3D = CreateArena3DPlantPrefab(PlantType.Rose, "Arena3D_Plant_Rose", materialAssetCache);
         GameObject durianPrefab3D = CreateArena3DPlantPrefab(PlantType.Durian, "Arena3D_Plant_Durian", materialAssetCache);
+        GameObject bambooPrefab3D = CreateArena3DPlantPrefab(PlantType.BambooCannon, "Arena3D_Plant_BambooCannon", materialAssetCache);
 
         GameObject zNormalPrefab3D = CreateArena3DZombiePrefab(ZombieType.Normal, "Arena3D_Zombie_Normal", materialAssetCache);
         GameObject zBucketPrefab3D = CreateArena3DZombiePrefab(ZombieType.Buckethead, "Arena3D_Zombie_Buckethead", materialAssetCache);
@@ -72,6 +76,9 @@ public static class ProjectAssetGenerator
         PlantDefinitionSO durianData = CreateOrUpdatePlantData(
             PlantType.Durian, $"{PlantsConfigDir}/DurianData.asset",
             "Assets/Sprites/Durian.png", durianPrefab2D, durianPrefab3D);
+        PlantDefinitionSO bambooData = CreateOrUpdatePlantData(
+            PlantType.BambooCannon, $"{PlantsConfigDir}/BambooCannonData.asset",
+            "Assets/Sprites/BambooCannon.png", bambooPrefab2D, bambooPrefab3D);
 
         ZombieDefinitionSO zNormData = CreateOrUpdateZombieData(
             ZombieType.Normal, $"{ZombiesConfigDir}/NormalZombieData.asset",
@@ -87,8 +94,8 @@ public static class ProjectAssetGenerator
             "Assets/Sprites/HazmatZombie.png", zHazmatPrefab2D, zHazmatPrefab3D);
 
         GameConfigSO masterConfig = CreateOrUpdateMasterConfig(
-            tilePrefab, moonPrefab, roseProjPrefab, acidProjPrefab,
-            new[] { mfData, roseData, durianData },
+            tilePrefab, moonPrefab, roseProjPrefab, acidProjPrefab, bambooShellPrefab, bambooBlastPrefab,
+            new[] { mfData, roseData, durianData, bambooData },
             new[] { zNormData, zBuckData, zBunData, zHazData });
 
         // 5. Wire Scene Objects
@@ -96,7 +103,7 @@ public static class ProjectAssetGenerator
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[ProjectAssetGenerator] Successfully generated 8 ScriptableObject assets, 18 Prefabs, and wired the scene.");
+        Debug.Log("[ProjectAssetGenerator] Successfully generated 9 ScriptableObject assets, 22 Prefabs, and wired the scene.");
     }
 
     public static void EnsureAssetsAndSceneWired()
@@ -146,6 +153,7 @@ public static class ProjectAssetGenerator
         ConfigureSingleSprite("Assets/Sprites/Moonflower.png", new Vector2(0.5f, 0.15f), 128f);
         ConfigureSingleSprite("Assets/Sprites/Rose.png", new Vector2(0.5f, 0.15f), 128f);
         ConfigureSingleSprite("Assets/Sprites/Durian.png", new Vector2(0.5f, 0.15f), 128f);
+        ConfigureSingleSprite("Assets/Sprites/BambooCannon.png", new Vector2(0.5f, 0.15f), 128f);
         ConfigureSingleSprite("Assets/Sprites/Zombie.png", new Vector2(0.5f, 0.12f), 128f);
         ConfigureSingleSprite("Assets/Sprites/BucketheadZombie.png", new Vector2(0.5f, 0.12f), 128f);
         ConfigureSingleSprite("Assets/Sprites/BunnyZombie.png", new Vector2(0.5f, 0.12f), 128f);
@@ -153,6 +161,8 @@ public static class ProjectAssetGenerator
         ConfigureSingleSprite("Assets/Sprites/Moon.png", new Vector2(0.5f, 0.5f), 128f);
         ConfigureSingleSprite("Assets/Sprites/RoseProjectile.png", new Vector2(0.5f, 0.5f), 100f);
         ConfigureSingleSprite("Assets/Sprites/AcidProjectile.png", new Vector2(0.5f, 0.5f), 100f);
+        ConfigureSingleSprite("Assets/Sprites/BambooShellProjectile.png", new Vector2(0.5f, 0.5f), 100f);
+        ConfigureSingleSprite("Assets/Sprites/BambooBlast.png", new Vector2(0.5f, 0.5f), 128f);
     }
 
     private static void ConfigureSingleSprite(string path, Vector2 pivot, float ppu)
@@ -196,9 +206,15 @@ public static class ProjectAssetGenerator
             sr.sprite = sprite;
             sr.sortingOrder = 10;
 
-            float targetHeight = 1.8f * 0.92f;
+            float targetHeight = type == PlantType.BambooCannon ? 1.8f * 0.95f : 1.8f * 0.92f;
             float sprHeightUnits = sprite != null ? (sprite.rect.height / sprite.pixelsPerUnit) : 2.0f;
             float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
+            if (type == PlantType.BambooCannon && sprite != null)
+            {
+                float sprWidthUnits = sprite.rect.width / sprite.pixelsPerUnit;
+                float maxScaleByWidth = (2.0f * 2.0f * 0.94f) / Mathf.Max(0.01f, sprWidthUnits);
+                s = Mathf.Min(s, maxScaleByWidth);
+            }
             temp.transform.localScale = new Vector3(s, s, 1.0f);
 
             PlantBobber bobber = temp.AddComponent<PlantBobber>();
@@ -215,6 +231,14 @@ public static class ProjectAssetGenerator
                 bobber.swaySpeed = 2.4f;
                 bobber.swayAngle = 3.5f;
                 temp.AddComponent<RosePlant>();
+            }
+            else if (type == PlantType.BambooCannon)
+            {
+                bobber.breatheSpeed = 1.5f;
+                bobber.breatheScale = 0.03f;
+                bobber.swaySpeed = 1.1f;
+                bobber.swayAngle = 1.4f;
+                temp.AddComponent<BambooCannonPlant>();
             }
             else
             {
@@ -308,6 +332,46 @@ public static class ProjectAssetGenerator
             else temp.AddComponent<HazmatAcidProjectile>();
 
             return PrefabUtility.SaveAsPrefabAsset(temp, $"{ProjectilesDir}/{prefabName}.prefab");
+        }
+        finally
+        {
+            Object.DestroyImmediate(temp);
+        }
+    }
+
+    private static GameObject CreateBambooShellPrefab()
+    {
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/BambooShellProjectile.png");
+        GameObject temp = new GameObject("Projectile_BambooShell");
+        try
+        {
+            SpriteRenderer sr = temp.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 22;
+            float s = 0.42f * 1.8f;
+            temp.transform.localScale = new Vector3(s, s, 1.0f);
+            temp.AddComponent<BambooShellProjectile>();
+
+            return PrefabUtility.SaveAsPrefabAsset(temp, $"{ProjectilesDir}/Projectile_BambooShell.prefab");
+        }
+        finally
+        {
+            Object.DestroyImmediate(temp);
+        }
+    }
+
+    private static GameObject CreateBambooBlastPrefab()
+    {
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/BambooBlast.png");
+        GameObject temp = new GameObject("Fx_BambooBlast");
+        try
+        {
+            SpriteRenderer sr = temp.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 26;
+            temp.AddComponent<BambooBlastFx2D>();
+
+            return PrefabUtility.SaveAsPrefabAsset(temp, $"{ProjectilesDir}/Fx_BambooBlast.prefab");
         }
         finally
         {
@@ -484,6 +548,8 @@ public static class ProjectAssetGenerator
         GameObject moonPrefab,
         GameObject roseProjPrefab,
         GameObject acidProjPrefab,
+        GameObject bambooShellPrefab,
+        GameObject bambooBlastPrefab,
         PlantDefinitionSO[] plants,
         ZombieDefinitionSO[] zombies)
     {
@@ -499,6 +565,8 @@ public static class ProjectAssetGenerator
         asset.collectibleMoonPrefab = moonPrefab;
         asset.roseProjectilePrefab = roseProjPrefab;
         asset.hazmatAcidProjectilePrefab = acidProjPrefab;
+        asset.bambooShellProjectilePrefab = bambooShellPrefab;
+        asset.bambooBlastFxPrefab = bambooBlastPrefab;
         asset.plantDefinitions = plants;
         asset.zombieDefinitions = zombies;
         asset.backgroundMusic2D = Resources.Load<AudioClip>("Audio/Gameplay2DTheme");

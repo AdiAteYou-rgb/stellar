@@ -93,6 +93,32 @@ namespace Stellar.Combat
             impactSize = 0.34f
         };
 
+        [SerializeField] private RayParticleStyle bambooSlugStyle = new RayParticleStyle
+        {
+            primaryColor = new Color(1.0f, 0.72f, 0.20f, 1.0f),
+            secondaryColor = new Color(0.28f, 0.88f, 0.36f, 1.0f),
+            beamWidth = 0.11f,
+            particleSize = 0.26f,
+            particlesPerMeter = 5.2f,
+            beamLifetime = 0.25f,
+            impactBurstCount = 20,
+            impactSpeed = 6.0f,
+            impactSize = 0.28f
+        };
+
+        [SerializeField] private RayParticleStyle bambooMortarStyle = new RayParticleStyle
+        {
+            primaryColor = new Color(1.0f, 0.48f, 0.12f, 1.0f),
+            secondaryColor = new Color(0.45f, 0.95f, 0.28f, 1.0f),
+            beamWidth = 0.20f,
+            particleSize = 0.36f,
+            particlesPerMeter = 7.0f,
+            beamLifetime = 0.34f,
+            impactBurstCount = 34,
+            impactSpeed = 8.0f,
+            impactSize = 0.40f
+        };
+
         private static Material s_SharedParticleMaterial;
         private static Texture2D s_SoftCircleTexture;
 
@@ -232,6 +258,10 @@ namespace Stellar.Combat
                     return hazmatAcidShotStyle;
                 case "Hazmat Bio-Disruptor":
                     return hazmatBioDisruptorStyle;
+                case "Bamboo Slug":
+                    return bambooSlugStyle;
+                case "Bamboo Mortar":
+                    return bambooMortarStyle;
                 default:
                     return solarBoltStyle;
             }

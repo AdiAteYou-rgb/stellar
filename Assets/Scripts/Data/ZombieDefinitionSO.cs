@@ -40,7 +40,7 @@ public class ZombieDefinitionSO : UnitDefinitionSO
         {
             case ZombieType.Buckethead:
                 def.name = "BucketheadZombieData";
-                def.displayName = "Buckethead [5]";
+                def.displayName = "Buckethead [6]";
                 def.cost = 100;
                 def.cooldown = 12.0f;
                 def.maxHealth2D = 500;
@@ -66,7 +66,7 @@ public class ZombieDefinitionSO : UnitDefinitionSO
 
             case ZombieType.Bunny:
                 def.name = "BunnyZombieData";
-                def.displayName = "Bunny Speed [6]";
+                def.displayName = "Bunny Speed [7]";
                 def.cost = 75;
                 def.cooldown = 7.5f;
                 def.maxHealth2D = 80;
@@ -92,7 +92,7 @@ public class ZombieDefinitionSO : UnitDefinitionSO
 
             case ZombieType.Hazmat:
                 def.name = "HazmatZombieData";
-                def.displayName = "Hazmat [7]";
+                def.displayName = "Hazmat [8]";
                 def.cost = 100;
                 def.cooldown = 9.0f;
                 def.maxHealth2D = 125;
@@ -122,7 +122,7 @@ public class ZombieDefinitionSO : UnitDefinitionSO
             case ZombieType.Normal:
             default:
                 def.name = "NormalZombieData";
-                def.displayName = "Zombie [4]";
+                def.displayName = "Zombie [5]";
                 def.cost = 50;
                 def.cooldown = 5.0f;
                 def.maxHealth2D = 100;

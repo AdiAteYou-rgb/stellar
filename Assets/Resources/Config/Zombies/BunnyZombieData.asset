@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3470a6fbc84cdf045b5cea42e07d593a, type: 3}
   m_Name: BunnyZombieData
   m_EditorClassIdentifier: Assembly-CSharp::ZombieDefinitionSO
-  displayName: 'Bunny Speed [6]'
+  displayName: 'Bunny Speed [7]'
   cost: 75
   cooldown: 7.5
   buttonReadyTint: {r: 0.22, g: 0.86, b: 0.84, a: 1}

@@ -5,18 +5,22 @@ public enum PlantType
     Moonflower = 0,
     Rose = 1,
     Roze = 1, // Backwards-compatible alias for existing references
-    Durian = 2
+    Durian = 2,
+    BambooCannon = 3
 }
 
 /// <summary>
 /// Base plant component placed on a tile of the 5x8 wall grid.
-/// Concrete plant behaviors are implemented polymorphically by MoonflowerPlant, RosePlant, and DurianPlant.
+/// Concrete plant behaviors are implemented polymorphically by MoonflowerPlant, RosePlant, DurianPlant, and BambooCannonPlant.
 /// </summary>
 public class PlaceholderPlant : GridUnitBase
 {
+    public const int PlantTypeCount = 4;
+
     [Header("Plant Identity & Coordinates")]
     public PlantType plantType = PlantType.Moonflower;
     public int column;
+    public int tileSpanX = 1;
 
     [Header("Moonflower Settings")]
     public float moonProduceInterval = 15.0f;
@@ -51,12 +55,13 @@ public class PlaceholderPlant : GridUnitBase
     {
         if (def == null) return;
         maxHealth = def.maxHealth2D;
+        tileSpanX = Mathf.Max(1, def.tileSpanX);
         if (plantType == PlantType.Moonflower)
         {
             moonProduceInterval = def.actionInterval2D;
             moonProduceAmount = def.moonProduceAmount;
         }
-        else if (plantType == PlantType.Rose)
+        else if (plantType == PlantType.Rose || plantType == PlantType.BambooCannon)
         {
             shootInterval = def.actionInterval2D;
         }

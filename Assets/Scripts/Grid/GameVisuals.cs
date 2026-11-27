@@ -32,10 +32,16 @@ public static class GameVisuals
             sr.color = new Color(1.0f, 1.0f, 1.0f, 0.55f);
         }
 
-        // Scale sprite to comfortably fit ~92% of the tile height
-        float targetHeight = tileHeight * 0.92f;
+        // Scale sprite to comfortably fit ~92% of the tile height (and fit 2-tile width for BambooCannon)
+        float targetHeight = type == PlantType.BambooCannon ? tileHeight * 0.95f : tileHeight * 0.92f;
         float sprHeightUnits = spr != null ? (spr.rect.height / spr.pixelsPerUnit) : 1.0f;
         float s = targetHeight / Mathf.Max(0.01f, sprHeightUnits);
+        if (type == PlantType.BambooCannon && spr != null)
+        {
+            float sprWidthUnits = spr.rect.width / spr.pixelsPerUnit;
+            float maxScaleByWidth = (tileWidth * 2.0f * 0.94f) / Mathf.Max(0.01f, sprWidthUnits);
+            s = Mathf.Min(s, maxScaleByWidth);
+        }
         root.transform.localScale = new Vector3(s, s, 1.0f);
 
         if (!isGhost)
@@ -52,6 +58,13 @@ public static class GameVisuals
                 bobber.breatheSpeed = 2.6f;
                 bobber.swaySpeed = 2.4f;
                 bobber.swayAngle = 3.5f;
+            }
+            else if (type == PlantType.BambooCannon)
+            {
+                bobber.breatheSpeed = 1.5f;
+                bobber.breatheScale = 0.03f;
+                bobber.swaySpeed = 1.1f;
+                bobber.swayAngle = 1.4f;
             }
             else if (type == PlantType.Durian)
             {
@@ -162,6 +175,32 @@ public static class GameVisuals
         return root;
     }
 
+    public static GameObject CreateBambooShellProjectile(string name, float scale = 0.42f)
+    {
+        EnsureSpritesLoaded();
+        GameObject root = new GameObject(name);
+
+        SpriteRenderer sr = root.AddComponent<SpriteRenderer>();
+        Sprite spr = GetBambooShellProjectileSprite();
+        sr.sprite = spr;
+        sr.sortingOrder = 22;
+
+        float s = scale * 1.8f;
+        root.transform.localScale = new Vector3(s, s, 1.0f);
+        return root;
+    }
+
+    public static GameObject CreateBambooBlast(string name)
+    {
+        EnsureSpritesLoaded();
+        GameObject root = new GameObject(name);
+
+        SpriteRenderer sr = root.AddComponent<SpriteRenderer>();
+        sr.sprite = GetBambooBlastSprite();
+        sr.sortingOrder = 26;
+        return root;
+    }
+
     // ==================== SPRITE ACCESSORS & CACHE ====================
 
     public static Sprite GetPlantSprite(PlantType type)
@@ -173,6 +212,8 @@ public static class GameVisuals
                 return cachedSprites.TryGetValue("Moonflower", out var mf) ? mf : null;
             case PlantType.Rose:
                 return cachedSprites.TryGetValue("Rose", out var r) ? r : null;
+            case PlantType.BambooCannon:
+                return cachedSprites.TryGetValue("BambooCannon", out var bc) ? bc : null;
             case PlantType.Durian:
             default:
                 return cachedSprites.TryGetValue("Durian", out var d) ? d : null;
@@ -214,13 +255,26 @@ public static class GameVisuals
         return cachedSprites.TryGetValue("AcidProjectile", out var ap) ? ap : null;
     }
 
+    public static Sprite GetBambooShellProjectileSprite()
+    {
+        EnsureSpritesLoaded();
+        return cachedSprites.TryGetValue("BambooShellProjectile", out var bsp) ? bsp : null;
+    }
+
+    public static Sprite GetBambooBlastSprite()
+    {
+        EnsureSpritesLoaded();
+        return cachedSprites.TryGetValue("BambooBlast", out var bb) ? bb : null;
+    }
+
     public static void EnsureSpritesLoaded()
     {
-        if (cachedSprites.Count >= 10) return;
+        if (cachedSprites.Count >= 13) return;
 
         LoadOrGenerateSprite("Moonflower", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateMoonflowerTexture);
         LoadOrGenerateSprite("Rose", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateRoseTexture);
         LoadOrGenerateSprite("Durian", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateDurianTexture);
+        LoadOrGenerateSprite("BambooCannon", 512, 256, new Vector2(0.5f, 0.15f), 128f, GenerateBambooCannonTexture);
         LoadOrGenerateSprite("Zombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateZombieTexture);
         LoadOrGenerateSprite("BucketheadZombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateBucketheadZombieTexture);
         LoadOrGenerateSprite("BunnyZombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateBunnyZombieTexture);
@@ -228,6 +282,8 @@ public static class GameVisuals
         LoadOrGenerateSprite("Moon", 256, 256, new Vector2(0.5f, 0.5f), 128f, GenerateMoonTexture);
         LoadOrGenerateSprite("RoseProjectile", 128, 128, new Vector2(0.5f, 0.5f), 100f, GenerateRoseProjectileTexture);
         LoadOrGenerateSprite("AcidProjectile", 128, 128, new Vector2(0.5f, 0.5f), 100f, GenerateAcidProjectileTexture);
+        LoadOrGenerateSprite("BambooShellProjectile", 128, 128, new Vector2(0.5f, 0.5f), 100f, GenerateBambooShellProjectileTexture);
+        LoadOrGenerateSprite("BambooBlast", 256, 256, new Vector2(0.5f, 0.5f), 128f, GenerateBambooBlastTexture);
     }
 
     private static void LoadOrGenerateSprite(
@@ -279,7 +335,7 @@ public static class GameVisuals
             }
         }
 
-        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, width, height), pivot, pixelsPerUnit);
+        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), pivot, pixelsPerUnit);
         sprite.name = key;
         cachedSprites[key] = sprite;
     }
@@ -1015,5 +1071,39 @@ public static class GameVisuals
         c.DrawCircle(52, 64, 23f, acidLime, 2.5f, rimDark);
         c.DrawCircle(50, 64, 16f, acidCore);
         c.DrawCircle(44, 71, 6.5f, new Color32(242, 255, 220, 235));
+    }
+
+    private static void GenerateBambooCannonTexture(Canvas2D c)
+    {
+        Color32 bambooGreen = new Color32(46, 184, 86, 255);
+        Color32 bambooOutline = new Color32(18, 72, 34, 255);
+        Color32 brass = new Color32(236, 178, 44, 255);
+        Color32 wood = new Color32(118, 86, 44, 255);
+
+        c.DrawCapsule(150, 32, 200, 108, 12f, wood, 3f, bambooOutline);
+        c.DrawCapsule(330, 32, 280, 108, 12f, wood, 3f, bambooOutline);
+        c.DrawCapsule(100, 134, 420, 134, 34f, bambooGreen, 4f, bambooOutline);
+        c.DrawRect(190, 96, 18, 76, brass, 4f, 2f, bambooOutline);
+        c.DrawRect(295, 96, 18, 76, brass, 4f, 2f, bambooOutline);
+        c.DrawRotatedEllipse(422, 134, 14, 38, 0f, brass, 3f, bambooOutline);
+        c.DrawRotatedEllipse(425, 134, 9, 28, 0f, new Color32(28, 18, 12, 255));
+        c.DrawCircle(68, 152, 16f, new Color32(255, 196, 40, 255));
+    }
+
+    private static void GenerateBambooShellProjectileTexture(Canvas2D c)
+    {
+        Color32 rim = new Color32(24, 64, 24, 255);
+        c.DrawTriangle(new Vector2(28, 64), new Vector2(12, 84), new Vector2(36, 68), new Color32(60, 200, 80, 255), 2f, rim);
+        c.DrawTriangle(new Vector2(28, 64), new Vector2(12, 44), new Vector2(36, 60), new Color32(60, 200, 80, 255), 2f, rim);
+        c.DrawCapsule(38, 64, 86, 64, 22f, new Color32(124, 174, 78, 255), 3f, rim);
+        c.DrawRect(56, 38, 14, 52, new Color32(240, 184, 42, 255), 3f, 2f, rim);
+        c.DrawCircle(94, 64, 18f, new Color32(255, 140, 24, 255), 2.5f, rim);
+    }
+
+    private static void GenerateBambooBlastTexture(Canvas2D c)
+    {
+        c.DrawGlow(128, 128, 108f, new Color32(110, 240, 60, 175));
+        c.DrawStar(128, 128, 42f, 104f, 10, new Color32(255, 120, 25, 255));
+        c.DrawCircle(128, 128, 52f, new Color32(255, 228, 76, 255));
     }
 }

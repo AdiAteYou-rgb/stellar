@@ -72,6 +72,8 @@ public class GridManager : MonoBehaviour
     public float rozeCooldown { get => roseCooldown; set => roseCooldown = value; }
     public int durianCost = 50;
     public float durianCooldown = 20.0f;
+    public int bambooCannonCost = 200;
+    public float bambooCannonCooldown = 15.0f;
 
     [Header("Zombie Player: Brains & Zombie Spawning (PvZ Cooldowns)")]
     public int currentBrains = 150;
@@ -105,6 +107,11 @@ public class GridManager : MonoBehaviour
     [HideInInspector] public float moonBeamChargeDuration = 1.6f;
     public float roseThornChargeDuration = 0.25f;
     public float durianRollDuration = 2.6f;
+    public float bambooMortarCooldown = 6.5f;
+    public float bambooMortarRadius = 5.2f;
+    public int bambooMortarDirectDamage = 52;
+    public int bambooMortarSplashDamage = 36;
+    public float bambooMortarStunDuration = 1.2f;
     public float bucketParryDuration = 1.0f;
     public float bucketParryCooldown = 5.0f;
     public float bucketParrySpeedDuration = 3.0f;
@@ -129,6 +136,8 @@ public class GridManager : MonoBehaviour
     [SerializeField] private HitscanAttackConfig roseHeavyVolleyHitscan = new HitscanAttackConfig("Rose Heavy Volley", true, 65f);
     [SerializeField] private HitscanAttackConfig hazmatAcidShotHitscan = new HitscanAttackConfig("Hazmat Acid Shot", true, 65f);
     [SerializeField] private HitscanAttackConfig hazmatSludgeBlastHitscan = new HitscanAttackConfig("Hazmat Bio-Disruptor", true, 55f);
+    [SerializeField] private HitscanAttackConfig bambooSlugHitscan = new HitscanAttackConfig("Bamboo Slug", true, 65f);
+    [SerializeField] private HitscanAttackConfig bambooMortarHitscan = new HitscanAttackConfig("Bamboo Mortar", true, 60f);
 
     [Header("2D Scene Background Music")]
     public AudioClip backgroundMusic2D;
@@ -265,6 +274,14 @@ public class GridManager : MonoBehaviour
         durianCost = durian.cost;
         durianCooldown = durian.cooldown;
         durianRollDuration = durian.rollDuration;
+
+        PlantDefinitionSO bamboo = gameConfig.GetPlantDefinition(PlantType.BambooCannon);
+        bambooCannonCost = bamboo.cost;
+        bambooCannonCooldown = bamboo.cooldown;
+        bambooMortarCooldown = bamboo.secondaryAbilityCooldown;
+        bambooMortarRadius = bamboo.burstRadius;
+        bambooMortarDirectDamage = bamboo.secondaryAbilityDamage;
+        bambooMortarStunDuration = bamboo.stunDuration;
 
         ZombieDefinitionSO zNorm = gameConfig.GetZombieDefinition(ZombieType.Normal);
         zombieCost = zNorm.cost;
@@ -503,14 +520,15 @@ public class GridManager : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) TrySelectPlant(PlantType.Moonflower);
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) TrySelectPlant(PlantType.Rose);
             else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) TrySelectPlant(PlantType.Durian);
+            else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) TrySelectPlant(PlantType.BambooCannon);
         }
 
         if (canPlaceZombies)
         {
-            if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) TrySelectZombie(ZombieType.Normal);
-            else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) TrySelectZombie(ZombieType.Buckethead);
-            else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) TrySelectZombie(ZombieType.Bunny);
-            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) TrySelectZombie(ZombieType.Hazmat);
+            if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) TrySelectZombie(ZombieType.Normal);
+            else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) TrySelectZombie(ZombieType.Buckethead);
+            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) TrySelectZombie(ZombieType.Bunny);
+            else if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) TrySelectZombie(ZombieType.Hazmat);
         }
 
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
@@ -545,16 +563,95 @@ public class GridManager : MonoBehaviour
 
         if (isPlantSelected && CanAffordAndReady(selectedPlantType))
         {
-            if (placedPlants[hoveredRow, hoveredCol] == null)
+            int anchorCol = GetPlacementAnchorCol(hoveredCol, selectedPlantType);
+            if (CanPlacePlantAt(hoveredRow, anchorCol, selectedPlantType))
             {
                 economyController.SpendForPlant(selectedPlantType);
-                PlacePlantOnTile(hoveredRow, hoveredCol, selectedPlantType, notifyNetwork: true);
+                PlacePlantOnTile(hoveredRow, anchorCol, selectedPlantType, notifyNetwork: true);
                 isPlantSelected = false;
             }
         }
     }
 
     // ==================== BOARD QUERIES & UNIT SPAWNING ====================
+
+    public int GetPlantTileSpanX(PlantType type)
+    {
+        PlantType normalized = type == PlantType.Roze ? PlantType.Rose : type;
+        PlantDefinitionSO def = GetPlantDefinition(normalized);
+        if (def != null)
+        {
+            return Mathf.Max(1, def.tileSpanX);
+        }
+        return normalized == PlantType.BambooCannon ? 2 : 1;
+    }
+
+    public int GetPlacementAnchorCol(int hoveredCol, PlantType type)
+    {
+        int span = GetPlantTileSpanX(type);
+        return Mathf.Clamp(hoveredCol, 0, Mathf.Max(0, columns - span));
+    }
+
+    public bool CanPlacePlantAt(int row, int anchorCol, PlantType type)
+    {
+        if (placedPlants == null || row < 0 || row >= rows) return false;
+        int span = GetPlantTileSpanX(type);
+        if (anchorCol < 0 || anchorCol + span > columns) return false;
+
+        for (int i = 0; i < span; i++)
+        {
+            if (placedPlants[row, anchorCol + i] != null) return false;
+        }
+        return true;
+    }
+
+    public Vector3 GetPlantFootprintWorldPosition(int row, int anchorCol, int spanX, float surfaceZOffset = -0.25f)
+    {
+        int clampedSpan = Mathf.Max(1, spanX);
+        Vector3 leftPos = GetTileWorldPosition(row, anchorCol, surfaceZOffset);
+        if (clampedSpan == 1) return leftPos;
+
+        int rightCol = Mathf.Clamp(anchorCol + clampedSpan - 1, 0, columns - 1);
+        Vector3 rightPos = GetTileWorldPosition(row, rightCol, surfaceZOffset);
+        return (leftPos + rightPos) * 0.5f;
+    }
+
+    public WallZombie FindBambooCannonTarget(int row, float cannonCenterX)
+    {
+        float minX = cannonCenterX - TileWidth * 0.4f;
+        WallZombie bestSameRow = null;
+        float bestSameRowX = float.MaxValue;
+        WallZombie bestAdjRow = null;
+        float bestAdjRowX = float.MaxValue;
+
+        for (int i = 0; i < WallZombie.ActiveZombies.Count; i++)
+        {
+            WallZombie z = WallZombie.ActiveZombies[i];
+            if (z == null || !z.gameObject.activeInHierarchy || !z.IsAlive) continue;
+
+            float zx = z.transform.position.x;
+            if (zx < minX) continue;
+
+            if (z.row == row)
+            {
+                if (zx < bestSameRowX)
+                {
+                    bestSameRowX = zx;
+                    bestSameRow = z;
+                }
+            }
+            else if (Mathf.Abs(z.row - row) == 1)
+            {
+                if (zx < bestAdjRowX)
+                {
+                    bestAdjRowX = zx;
+                    bestAdjRow = z;
+                }
+            }
+        }
+
+        return bestSameRow != null ? bestSameRow : bestAdjRow;
+    }
 
     public bool HasZombieInRow(int row, float minX)
     {
@@ -573,7 +670,9 @@ public class GridManager : MonoBehaviour
         for (int c = 0; c < columns; c++)
         {
             PlaceholderPlant plant = placedPlants[row, c];
-            if (plant != null && Mathf.Abs(zombieX - plant.transform.position.x) <= 0.72f)
+            if (plant == null) continue;
+            float halfSpan = (Mathf.Max(1, plant.tileSpanX) - 1) * (TileWidth * 0.5f);
+            if (Mathf.Abs(zombieX - plant.transform.position.x) <= 0.72f + halfSpan)
             {
                 return plant;
             }
@@ -590,7 +689,9 @@ public class GridManager : MonoBehaviour
             PlaceholderPlant plant = placedPlants[row, c];
             if (plant != null)
             {
-                float dx = zombieX - plant.transform.position.x;
+                float halfSpan = (Mathf.Max(1, plant.tileSpanX) - 1) * (TileWidth * 0.5f);
+                float frontEdgeX = plant.transform.position.x + halfSpan;
+                float dx = zombieX - frontEdgeX;
                 if (dx > 0.25f && dx <= maxRange) return true;
             }
         }
@@ -604,7 +705,9 @@ public class GridManager : MonoBehaviour
         for (int c = columns - 1; c >= 0; c--)
         {
             PlaceholderPlant plant = placedPlants[row, c];
-            if (plant != null && Mathf.Abs(projectileX - plant.transform.position.x) <= hitRadius)
+            if (plant == null) continue;
+            float halfSpan = (Mathf.Max(1, plant.tileSpanX) - 1) * (TileWidth * 0.5f);
+            if (Mathf.Abs(projectileX - plant.transform.position.x) <= hitRadius + halfSpan)
             {
                 return plant;
             }
@@ -620,9 +723,20 @@ public class GridManager : MonoBehaviour
 
     public void ClearPlantSlot(int row, int col, PlaceholderPlant expected)
     {
-        if (placedPlants != null && row >= 0 && row < rows && col >= 0 && col < columns && placedPlants[row, col] == expected)
+        if (placedPlants == null || row < 0 || row >= rows) return;
+
+        if (expected == null)
         {
-            placedPlants[row, col] = null;
+            if (col >= 0 && col < columns) placedPlants[row, col] = null;
+            return;
+        }
+
+        for (int c = 0; c < columns; c++)
+        {
+            if (placedPlants[row, c] == expected)
+            {
+                placedPlants[row, c] = null;
+            }
         }
     }
 
@@ -705,10 +819,15 @@ public class GridManager : MonoBehaviour
         if (row < 0 || row >= rows || col < 0 || col >= columns) return null;
 
         if (placedPlants == null) InitializeRuntimeGrid();
-        if (placedPlants[row, col] != null) return placedPlants[row, col];
 
         PlantType normalized = type == PlantType.Roze ? PlantType.Rose : type;
-        Vector3 spawnPos = GetTileWorldPosition(row, col, -0.25f);
+        int spanX = GetPlantTileSpanX(normalized);
+        if (!CanPlacePlantAt(row, col, normalized))
+        {
+            return placedPlants[row, col];
+        }
+
+        Vector3 spawnPos = GetPlantFootprintWorldPosition(row, col, spanX, -0.25f);
 
         PlantDefinitionSO def = GetPlantDefinition(normalized);
         GameObject prefab = def != null ? def.prefab2D : null;
@@ -729,7 +848,11 @@ public class GridManager : MonoBehaviour
 
         PlaceholderPlant plantComp = EnsurePlantComponent(plantObj, normalized);
         plantComp.Initialize(this, normalized, row, col);
-        placedPlants[row, col] = plantComp;
+        plantComp.tileSpanX = spanX;
+        for (int i = 0; i < spanX; i++)
+        {
+            placedPlants[row, col + i] = plantComp;
+        }
 
         if (notifyNetwork) OnPlantPlacedLocal?.Invoke(row, col, normalized);
         return plantComp;
@@ -742,9 +865,10 @@ public class GridManager : MonoBehaviour
 
         switch (type)
         {
-            case PlantType.Moonflower: return plantObj.AddComponent<MoonflowerPlant>();
-            case PlantType.Rose:       return plantObj.AddComponent<RosePlant>();
-            default:                   return plantObj.AddComponent<DurianPlant>();
+            case PlantType.Moonflower:   return plantObj.AddComponent<MoonflowerPlant>();
+            case PlantType.Rose:         return plantObj.AddComponent<RosePlant>();
+            case PlantType.BambooCannon: return plantObj.AddComponent<BambooCannonPlant>();
+            default:                     return plantObj.AddComponent<DurianPlant>();
         }
     }
 
@@ -776,6 +900,34 @@ public class GridManager : MonoBehaviour
         HazmatAcidProjectile ap = proj.GetComponent<HazmatAcidProjectile>();
         if (ap == null) ap = proj.AddComponent<HazmatAcidProjectile>();
         ap.Initialize(this, row, damage, DefenseLineX);
+    }
+
+    public void SpawnBambooShellProjectile(int row, Vector3 spawnPos, Vector3 targetPos, int damage = 55, float splashRadius = 2.6f)
+    {
+        GameObject prefab = gameConfig != null ? gameConfig.bambooShellProjectilePrefab : null;
+        GameObject proj = prefab != null ? Instantiate(prefab) : GameVisuals.CreateBambooShellProjectile("BambooShellProjectile");
+        proj.name = "BambooShellProjectile";
+
+        if (TilesContainerTransform != null) proj.transform.SetParent(TilesContainerTransform, true);
+        proj.transform.position = spawnPos;
+
+        BambooShellProjectile shell = proj.GetComponent<BambooShellProjectile>();
+        if (shell == null) shell = proj.AddComponent<BambooShellProjectile>();
+        shell.Initialize(this, row, spawnPos, targetPos, damage, splashRadius);
+    }
+
+    public void SpawnBambooBlastEffect(Vector3 worldPos, float splashRadius = 2.6f)
+    {
+        GameObject prefab = gameConfig != null ? gameConfig.bambooBlastFxPrefab : null;
+        GameObject fx = prefab != null ? Instantiate(prefab) : GameVisuals.CreateBambooBlast("BambooBlastFX");
+        fx.name = "BambooBlastFX";
+
+        if (TilesContainerTransform != null) fx.transform.SetParent(TilesContainerTransform, true);
+        fx.transform.position = worldPos;
+
+        BambooBlastFx2D blast = fx.GetComponent<BambooBlastFx2D>();
+        if (blast == null) blast = fx.AddComponent<BambooBlastFx2D>();
+        blast.Initialize(this, splashRadius);
     }
 
     // ==================== ROLE, ECONOMY & SELECTION FORWARDING ====================
@@ -947,6 +1099,8 @@ public class GridManager : MonoBehaviour
     public HitscanAttackConfig GetRoseHeavyVolleyConfig() => ResolveHitscanConfig(GetPlantDefinition(PlantType.Rose)?.secondaryHitscanConfig, roseHeavyVolleyHitscan);
     public HitscanAttackConfig GetHazmatAcidShotConfig() => ResolveHitscanConfig(GetZombieDefinition(ZombieType.Hazmat)?.primaryHitscanConfig, hazmatAcidShotHitscan);
     public HitscanAttackConfig GetHazmatSludgeBlastConfig() => ResolveHitscanConfig(GetZombieDefinition(ZombieType.Hazmat)?.secondaryHitscanConfig, hazmatSludgeBlastHitscan);
+    public HitscanAttackConfig GetBambooSlugConfig() => ResolveHitscanConfig(GetPlantDefinition(PlantType.BambooCannon)?.primaryHitscanConfig, bambooSlugHitscan);
+    public HitscanAttackConfig GetBambooMortarConfig() => ResolveHitscanConfig(GetPlantDefinition(PlantType.BambooCannon)?.secondaryHitscanConfig, bambooMortarHitscan);
 
     private static HitscanAttackConfig ResolveHitscanConfig(HitscanAttackConfig assetConfig, HitscanAttackConfig fallback)
     {
@@ -1025,10 +1179,11 @@ public class GridManager : MonoBehaviour
             {
                 for (int c = 0; c < columns; c++)
                 {
-                    if (placedPlants[r, c] != null)
+                    PlaceholderPlant p = placedPlants[r, c];
+                    if (p != null)
                     {
-                        Destroy(placedPlants[r, c].gameObject);
-                        placedPlants[r, c] = null;
+                        ClearPlantSlot(r, c, p);
+                        Destroy(p.gameObject);
                     }
                 }
             }
@@ -1036,6 +1191,8 @@ public class GridManager : MonoBehaviour
         DestroyAllOfType<CollectibleMoon>();
         DestroyAllOfType<RoseProjectile>();
         DestroyAllOfType<HazmatAcidProjectile>();
+        DestroyAllOfType<BambooShellProjectile>();
+        DestroyAllOfType<BambooBlastFx2D>();
 
         economyController.ResetEconomy();
         arenaController.ResetSessionState();

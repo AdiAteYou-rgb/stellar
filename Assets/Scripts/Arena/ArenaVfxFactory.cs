@@ -17,6 +17,18 @@ public static class ArenaVfxFactory
             endScale: 3.8f);
     }
 
+    public static void SpawnBambooExplosion(Transform arenaRoot, Vector3 center, float endScale = 4.4f)
+    {
+        SpawnExpandingBurstExplosion(
+            arenaRoot,
+            "BambooMortarBlastFX",
+            center,
+            new Color(1.0f, 0.82f, 0.25f),
+            new Color(1.0f, 0.48f, 0.12f),
+            new Color(0.40f, 0.95f, 0.28f),
+            endScale: endScale);
+    }
+
     public static void SpawnAcidExplosion(Transform arenaRoot, Vector3 center)
     {
         SpawnExpandingBurstExplosion(

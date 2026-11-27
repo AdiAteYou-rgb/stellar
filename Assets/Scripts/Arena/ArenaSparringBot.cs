@@ -10,12 +10,14 @@ public class ArenaSparringBot
     public Vector3 knockbackVelocity = Vector3.zero;
     private float actionTimer = 2.2f;
     private float strafePhase = 0f;
+    private int bambooShotCounter = 0;
 
     public void Reset()
     {
         knockbackVelocity = Vector3.zero;
         actionTimer = 2.2f;
         strafePhase = 0f;
+        bambooShotCounter = 0;
     }
 
     public void UpdateBot(
@@ -35,10 +37,14 @@ public class ArenaSparringBot
         float moonflowerBurstRadius,
         int moonflowerBurstDamage,
         float hazmatDisruptDuration,
+        float bambooMortarRadius,
+        int bambooMortarSplashDamage,
         HitscanAttackConfig moonflowerSolarBoltHitscan,
         HitscanAttackConfig roseThornHitscan,
         HitscanAttackConfig hazmatAcidShotHitscan,
         HitscanAttackConfig hazmatSludgeBlastHitscan,
+        HitscanAttackConfig bambooSlugHitscan,
+        HitscanAttackConfig bambooMortarHitscan,
         ref bool remoteIsBucketParrying,
         ref bool remoteIsBunnySliding,
         Func<Vector3, Vector3, (bool hasLos, Vector3 beamEnd)> raycastLos,
@@ -109,6 +115,51 @@ public class ArenaSparringBot
                     pc.ApplyKnockback(pushZombieDir * 10.5f, 6.5f);
                 }
                 applyDamageToLocal(moonflowerBurstDamage, 0f);
+                return;
+            }
+
+            if (activePlant == PlantType.BambooCannon)
+            {
+                bambooShotCounter++;
+                Vector3 bStart = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f);
+                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
+                var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
+
+                if (bambooShotCounter % 3 == 0)
+                {
+                    actionTimer = 3.1f;
+                    dispatchVisuals(bambooMortarHitscan, bStart, bBeamEnd, bHasLos);
+                    ArenaVfxFactory.SpawnBambooExplosion(arenaRoot, bBeamEnd, 4.4f);
+
+                    float impactDist = Vector3.Distance(bBeamEnd, pc.transform.position);
+                    if (impactDist <= bambooMortarRadius)
+                    {
+                        if (!localBucketParrying)
+                        {
+                            Vector3 pushDir = pc.transform.position - bBeamEnd;
+                            pushDir.y = 0f;
+                            pushDir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : toPlayer.normalized;
+                            pc.ApplyKnockback(pushDir * 8.5f, 5.5f);
+                        }
+                        applyDamageToLocal(bambooMortarSplashDamage, bHasLos ? 0.8f : 0f);
+                    }
+                }
+                else
+                {
+                    actionTimer = 2.5f;
+                    dispatchVisuals(bambooSlugHitscan, bStart, bBeamEnd, bHasLos && !localBunnySliding);
+                    if (bHasLos)
+                    {
+                        if (localBunnySliding)
+                        {
+                            showDodgedLabel("💨 DODGED CANNON WITH BUNNY SLIDE! 💨");
+                        }
+                        else
+                        {
+                            applyDamageToLocal(34, 0f);
+                        }
+                    }
+                }
                 return;
             }
 

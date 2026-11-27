@@ -34,8 +34,11 @@ MonoBehaviour:
   secondaryAbilityCooldown: 4.5
   arenaAbilityHint: "[L-Click] Hitscan Thorn (25 DMG)  \u2022  [R-Click / E] Heavy Thorn Volley (45 DMG)"
   plantType: 1
+  tileSpanX: 1
   actionInterval2D: 1.8
   moonProduceAmount: 50
+  projectileDamage2D: 55
+  splashRadius2D: 2.6
   chargeDuration: 0.25
   burstRadius: 4.6
   rollDuration: 2.6
