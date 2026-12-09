@@ -22,15 +22,15 @@ MonoBehaviour:
   unitSprite: {fileID: 21300000, guid: 5d50a702f47689c4c9605b77161133c4, type: 3}
   prefab2D: {fileID: 6402441628339476222, guid: 5a58805af9e420f46b988640ff735b1f, type: 3}
   arenaVisualPrefab3D: {fileID: 8215843299303093231, guid: 7287acca91e360145a1f9b053fe66bf5, type: 3}
-  primaryAbilityTitle: 'Bamboo Slug [LMB]
+  primaryAbilityTitle: 'Skillshot Bomb [LMB]
 
-    34 DMG'
-  primaryAbilityDamage: 34
+    48 DMG'
+  primaryAbilityDamage: 48
   primaryAbilityCooldown: 1.15
   secondaryAbilityTitle: "Mortar Blast [RMB/E]\n52 DMG \u2022 AoE+Stun"
   secondaryAbilityDamage: 52
   secondaryAbilityCooldown: 6.5
-  arenaAbilityHint: "[L-Click] Bamboo Slug (34 DMG)  \u2022  [R-Click / E] Concussion Mortar (52 DMG Direct / AoE Splash + Knockback + 1.2s Stun)"
+  arenaAbilityHint: "[L-Click] Arcing Skillshot Bomb (48 DMG Direct / 28 Splash)  \u2022  [R-Click / E] Concussion Mortar (52 DMG Direct / AoE + 1.2s Stun)"
   plantType: 3
   tileSpanX: 2
   actionInterval2D: 3.4

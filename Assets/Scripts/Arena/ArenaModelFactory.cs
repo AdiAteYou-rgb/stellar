@@ -425,12 +425,50 @@ public static class ArenaModelFactory
         return root;
     }
 
-    public static GameObject CreateLocalBambooCannonPovVisual(Transform parent)
+    public static GameObject CreateLocalZombieHandsPovVisual(Transform parent, ZombieType zType)
     {
-        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/Arena3D_BambooCannon_POV");
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/Arena3D_ZombieHands_POV");
         if (prefab != null)
         {
             GameObject instance = Object.Instantiate(prefab);
+            instance.name = "LocalZombieHandsPOV";
+            if (parent != null)
+            {
+                instance.transform.SetParent(parent, true);
+            }
+            ZombieHandsPovController ctrl = instance.GetComponent<ZombieHandsPovController>();
+            if (ctrl != null)
+            {
+                ctrl.ConfigureVariant(zType);
+            }
+            return instance;
+        }
+
+        // Clean dual-hand fallback if prefab missing
+        GameObject root = new GameObject("LocalZombieHandsPOV");
+        root.transform.SetParent(parent, true);
+        Material sleeveMat = MaterialCache.GetColoredMaterial(zType == ZombieType.Bunny
+            ? new Color(0.14f, 0.74f, 0.78f)
+            : (zType == ZombieType.Buckethead ? new Color(0.24f, 0.27f, 0.30f) : new Color(0.42f, 0.16f, 0.58f)));
+        Material skinMat = MaterialCache.GetColoredMaterial(new Color(0.50f, 0.74f, 0.30f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            GameObject p = new GameObject(side < 0 ? "LeftHandPivot" : "RightHandPivot");
+            p.transform.SetParent(root.transform, false);
+            p.transform.localPosition = new Vector3(side * 0.39f, -0.27f, 0.52f);
+            CreatePart(PrimitiveType.Cylinder, "PovArm_Sleeve", p.transform, new Vector3(0f, 0f, -0.14f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.16f, 0.20f, 0.16f), sleeveMat);
+            CreatePart(PrimitiveType.Sphere, "PovArm_Hand", p.transform, new Vector3(0f, 0.02f, 0.12f), Quaternion.identity, new Vector3(0.17f, 0.13f, 0.22f), skinMat);
+        }
+        return root;
+    }
+
+    public static GameObject CreateLocalBambooCannonPovVisual(Transform parent)
+    {
+        GameObject instance = null;
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/Arena3D_BambooCannon_POV");
+        if (prefab != null)
+        {
+            instance = Object.Instantiate(prefab);
             instance.name = "LocalBambooCannonPOV";
             if (parent != null)
             {
@@ -443,26 +481,37 @@ public static class ArenaModelFactory
                     r.enabled = false;
                 }
             }
-            return instance;
+        }
+        else
+        {
+            instance = new GameObject("LocalBambooCannonPOV");
+            instance.transform.SetParent(parent, true);
+
+            Material bambooMat = MaterialCache.GetColoredMaterial(new Color(0.18f, 0.72f, 0.34f));
+            Material bambooLightMat = MaterialCache.GetColoredMaterial(new Color(0.34f, 0.86f, 0.44f));
+            Material brassMat = MaterialCache.GetColoredMaterial(new Color(0.92f, 0.72f, 0.18f));
+            Material boreMat = MaterialCache.GetColoredMaterial(new Color(0.10f, 0.08f, 0.06f));
+            Material flameMat = MaterialCache.GetColoredMaterial(new Color(1.0f, 0.62f, 0.14f));
+
+            CreatePart(PrimitiveType.Cylinder, "BarrelBody", instance.transform, new Vector3(0f, 0f, 0.05f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.24f, 0.34f, 0.24f), bambooMat);
+            CreatePart(PrimitiveType.Cylinder, "MidBand", instance.transform, new Vector3(0f, 0f, 0.06f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.27f, 0.04f, 0.27f), brassMat);
+            CreatePart(PrimitiveType.Cylinder, "MuzzleBand", instance.transform, new Vector3(0f, 0f, 0.38f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.28f, 0.045f, 0.28f), brassMat);
+            CreatePart(PrimitiveType.Cylinder, "MuzzleBore", instance.transform, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.18f, 0.02f, 0.18f), boreMat);
+            CreatePart(PrimitiveType.Sphere, "FuseSpark", instance.transform, new Vector3(-0.04f, 0.14f, -0.20f), Quaternion.identity, new Vector3(0.08f, 0.10f, 0.08f), flameMat);
+            CreatePart(PrimitiveType.Cube, "SideLeaf", instance.transform, new Vector3(-0.13f, 0.08f, 0.16f), Quaternion.Euler(10f, -15f, 35f), new Vector3(0.12f, 0.025f, 0.06f), bambooLightMat);
         }
 
-        GameObject root = new GameObject("LocalBambooCannonPOV");
-        root.transform.SetParent(parent, true);
+        // Hidden reload shell for the main cooldown reload animation
+        GameObject shellPrefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_BambooSlug");
+        if (shellPrefab != null)
+        {
+            GameObject reloadShell = Object.Instantiate(shellPrefab, instance.transform, false);
+            reloadShell.name = "BC_PovReloadShell";
+            reloadShell.transform.localScale = Vector3.one * 0.34f;
+            reloadShell.SetActive(false);
+        }
 
-        Material bambooMat = MaterialCache.GetColoredMaterial(new Color(0.18f, 0.72f, 0.34f));
-        Material bambooLightMat = MaterialCache.GetColoredMaterial(new Color(0.34f, 0.86f, 0.44f));
-        Material brassMat = MaterialCache.GetColoredMaterial(new Color(0.92f, 0.72f, 0.18f));
-        Material boreMat = MaterialCache.GetColoredMaterial(new Color(0.10f, 0.08f, 0.06f));
-        Material flameMat = MaterialCache.GetColoredMaterial(new Color(1.0f, 0.62f, 0.14f));
-
-        CreatePart(PrimitiveType.Cylinder, "BarrelBody", root.transform, new Vector3(0f, 0f, 0.05f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.24f, 0.34f, 0.24f), bambooMat);
-        CreatePart(PrimitiveType.Cylinder, "MidBand", root.transform, new Vector3(0f, 0f, 0.06f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.27f, 0.04f, 0.27f), brassMat);
-        CreatePart(PrimitiveType.Cylinder, "MuzzleBand", root.transform, new Vector3(0f, 0f, 0.38f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.28f, 0.045f, 0.28f), brassMat);
-        CreatePart(PrimitiveType.Cylinder, "MuzzleBore", root.transform, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.18f, 0.02f, 0.18f), boreMat);
-        CreatePart(PrimitiveType.Sphere, "FuseSpark", root.transform, new Vector3(-0.04f, 0.14f, -0.20f), Quaternion.identity, new Vector3(0.08f, 0.10f, 0.08f), flameMat);
-        CreatePart(PrimitiveType.Cube, "SideLeaf", root.transform, new Vector3(-0.13f, 0.08f, 0.16f), Quaternion.Euler(10f, -15f, 35f), new Vector3(0.12f, 0.025f, 0.06f), bambooLightMat);
-
-        return root;
+        return instance;
     }
 
     private static GameObject CreatePart(

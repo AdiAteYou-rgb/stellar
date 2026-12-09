@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// Factory for spawning 3D Arena combat VFX (explosions, parry bursts, durian spikes, zombie slashes).
@@ -7,6 +9,7 @@ public static class ArenaVfxFactory
 {
     public static void SpawnMoonExplosion(Transform arenaRoot, Vector3 center)
     {
+        ArenaSfxPlayer.PlayBigExplosion(0.9f);
         SpawnExpandingBurstExplosion(
             arenaRoot,
             "MoonflowerOutburstFX",
@@ -19,6 +22,15 @@ public static class ArenaVfxFactory
 
     public static void SpawnBambooExplosion(Transform arenaRoot, Vector3 center, float endScale = 4.4f)
     {
+        if (endScale < 3.2f)
+        {
+            ArenaSfxPlayer.PlaySmallExplosion();
+        }
+        else
+        {
+            ArenaSfxPlayer.PlayBigExplosion();
+        }
+
         GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_BambooBlast");
         if (prefab != null)
         {
@@ -30,7 +42,7 @@ public static class ArenaVfxFactory
             }
             blastGo.transform.position = center;
             BambooExplosionFx fx = blastGo.AddComponent<BambooExplosionFx>();
-            fx.Initialize(endScale, duration: 0.44f);
+            fx.Initialize(endScale, duration: endScale < 3.2f ? 0.30f : 0.44f);
             return;
         }
 
@@ -42,6 +54,49 @@ public static class ArenaVfxFactory
             new Color(1.0f, 0.48f, 0.12f),
             new Color(0.40f, 0.95f, 0.28f),
             endScale: endScale);
+    }
+
+    public static void SpawnBambooSkillshot(
+        Transform arenaRoot,
+        Vector3 startPos,
+        Vector3 launchVelocity,
+        float gravity,
+        float hitRadius,
+        float maxLifetime,
+        float blastScale,
+        Func<Collider, bool> ignoreCollider,
+        Func<Collider, bool> isTargetHitbox,
+        Action<Vector3, bool> onImpact)
+    {
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_BambooSlug");
+        GameObject projGo = prefab != null
+            ? Object.Instantiate(prefab)
+            : GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        projGo.name = "BambooSkillshotBombFX";
+        if (prefab == null)
+        {
+            MaterialCache.DestroyCollider(projGo);
+            projGo.transform.localScale = Vector3.one * 0.34f;
+            Renderer r = projGo.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = MaterialCache.GetColoredMaterial(new Color(0.28f, 0.85f, 0.32f));
+        }
+        if (arenaRoot != null)
+        {
+            projGo.transform.SetParent(arenaRoot, true);
+        }
+
+        BambooProjectileFx fx = projGo.AddComponent<BambooProjectileFx>();
+        fx.InitializeSkillshot(
+            startPos,
+            launchVelocity,
+            gravity,
+            hitRadius,
+            maxLifetime,
+            arenaRoot,
+            blastScale,
+            ignoreCollider,
+            isTargetHitbox,
+            onImpact);
     }
 
     public static void SpawnBambooProjectile(Transform arenaRoot, Vector3 start, Vector3 end, bool isMortar, float blastScale = 0f)
@@ -71,6 +126,7 @@ public static class ArenaVfxFactory
 
     public static void SpawnAcidExplosion(Transform arenaRoot, Vector3 center)
     {
+        ArenaSfxPlayer.PlaySmallExplosion(0.75f);
         SpawnExpandingBurstExplosion(
             arenaRoot,
             "HazmatAcidBurstFX",
@@ -229,13 +285,31 @@ public static class ArenaVfxFactory
         Object.Destroy(burstRoot, 0.24f);
     }
 
+    public static GameObject SpawnFeralLungeWind(Transform parent)
+    {
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_FeralLungeWind");
+        if (prefab != null)
+        {
+            GameObject windGo = Object.Instantiate(prefab);
+            windGo.name = "FeralLungeWindFX";
+            if (parent != null)
+            {
+                windGo.transform.SetParent(parent, false);
+            }
+            return windGo;
+        }
+        return null;
+    }
+
     public static void SpawnSlashEffect(
         Transform arenaRoot,
         Vector3 center,
         Quaternion viewRot,
         Transform followTarget = null,
         Vector3? localOffset = null,
-        Quaternion? localRotationOffset = null)
+        Quaternion? localRotationOffset = null,
+        int comboStep = 1,
+        float lifetimeScale = 1f)
     {
         GameObject slashRoot = new GameObject("ZombieSlashFX");
         if (arenaRoot != null)
@@ -244,16 +318,39 @@ public static class ArenaVfxFactory
         }
         slashRoot.transform.SetPositionAndRotation(center, viewRot);
 
-        Material slashMat = MaterialCache.GetColoredMaterial(new Color(0.85f, 0.35f, 1.0f));
-        for (int i = -1; i <= 1; i++)
+        Material slashMat = MaterialCache.GetColoredMaterial(
+            comboStep == 3 ? new Color(1.0f, 0.28f, 0.72f) : new Color(0.85f, 0.35f, 1.0f));
+
+        if (comboStep == 3)
         {
-            GameObject claw = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            claw.transform.SetParent(slashRoot.transform, false);
-            claw.transform.localPosition = new Vector3(i * 0.22f, 0f, 0f);
-            claw.transform.localRotation = Quaternion.Euler(0f, 0f, -35f);
-            claw.transform.localScale = new Vector3(0.08f, 0.95f, 0.08f);
-            MaterialCache.DestroyCollider(claw);
-            claw.GetComponent<Renderer>().sharedMaterial = slashMat;
+            // Double top-down 6-claw heavy slam!
+            for (int hand = -1; hand <= 1; hand += 2)
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    GameObject claw = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    claw.transform.SetParent(slashRoot.transform, false);
+                    claw.transform.localPosition = new Vector3(hand * 0.28f + i * 0.10f, 0f, 0f);
+                    claw.transform.localRotation = Quaternion.Euler(0f, 0f, hand * 12f);
+                    claw.transform.localScale = new Vector3(0.085f, 1.25f, 0.085f);
+                    MaterialCache.DestroyCollider(claw);
+                    claw.GetComponent<Renderer>().sharedMaterial = slashMat;
+                }
+            }
+        }
+        else
+        {
+            float rollAngle = (comboStep == 2) ? 38f : -38f;
+            for (int i = -1; i <= 1; i++)
+            {
+                GameObject claw = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                claw.transform.SetParent(slashRoot.transform, false);
+                claw.transform.localPosition = new Vector3(i * 0.22f, 0f, 0f);
+                claw.transform.localRotation = Quaternion.Euler(0f, 0f, rollAngle);
+                claw.transform.localScale = new Vector3(0.08f, 0.98f, 0.08f);
+                MaterialCache.DestroyCollider(claw);
+                claw.GetComponent<Renderer>().sharedMaterial = slashMat;
+            }
         }
 
         if (followTarget != null)
@@ -265,6 +362,7 @@ public static class ArenaVfxFactory
                 localRotationOffset ?? Quaternion.identity);
         }
 
-        Object.Destroy(slashRoot, 0.20f);
+        float baseLife = comboStep == 3 ? 0.28f : 0.20f;
+        Object.Destroy(slashRoot, baseLife * Mathf.Clamp(lifetimeScale, 0.45f, 1.5f));
     }
 }

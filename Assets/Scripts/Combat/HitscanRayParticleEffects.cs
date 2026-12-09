@@ -171,6 +171,10 @@ namespace Stellar.Combat
 
         public void PlayRayEffect(HitscanResult result)
         {
+            if (result.abilityId == "Bamboo Mortar" || result.abilityId == "Bamboo Slug")
+            {
+                return;
+            }
             EnsureParticleSystems();
 
             RayParticleStyle style = GetStyleForAbility(result.abilityId);

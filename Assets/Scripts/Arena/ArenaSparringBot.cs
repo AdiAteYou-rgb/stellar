@@ -16,6 +16,10 @@ public class ArenaSparringBot
     private int roseShotCounter = 0;
     private bool roseLaserCharging = false;
     private float roseLaserChargeTimer = 0f;
+    private bool normalZombieLunging = false;
+    private float normalZombieLungeTimer = 0f;
+    private int zombieBotSlashCombo = 0;
+    private int zombieBotActionCounter = 0;
 
     public void Reset()
     {
@@ -28,6 +32,10 @@ public class ArenaSparringBot
         roseShotCounter = 0;
         roseLaserCharging = false;
         roseLaserChargeTimer = 0f;
+        normalZombieLunging = false;
+        normalZombieLungeTimer = 0f;
+        zombieBotSlashCombo = 0;
+        zombieBotActionCounter = 0;
     }
 
     public void UpdateBot(
@@ -95,6 +103,11 @@ public class ArenaSparringBot
         {
             roseLaserCharging = false;
             bambooMortarCharging = false;
+            if (normalZombieLunging)
+            {
+                normalZombieLunging = false;
+                remoteAvatar.GetComponentInChildren<NormalZombieUnitAnimator>(true)?.SetFeralLunging(false);
+            }
             return;
         }
 
@@ -111,6 +124,51 @@ public class ArenaSparringBot
         {
             roseLaserCharging = false;
             bambooMortarCharging = false;
+            if (normalZombieLunging)
+            {
+                normalZombieLunging = false;
+                remoteAvatar.GetComponentInChildren<NormalZombieUnitAnimator>(true)?.SetFeralLunging(false);
+            }
+            return;
+        }
+
+        if (!localIsZombie && activeZombie == ZombieType.Normal && normalZombieLunging)
+        {
+            normalZombieLungeTimer -= Time.deltaTime;
+            NormalZombieUnitAnimator nzAnim = remoteAvatar.GetComponentInChildren<NormalZombieUnitAnimator>(true);
+            nzAnim?.SetFeralLunging(true);
+
+            float distToPlant = Vector3.Distance(pc.transform.position, remoteAvatar.transform.position);
+            if (distToPlant <= 2.45f && normalZombieLungeTimer <= 0.45f)
+            {
+                normalZombieLunging = false;
+                nzAnim?.SetFeralLunging(false);
+                zombieBotSlashCombo = (zombieBotSlashCombo % 3) + 1;
+                int comboStep = zombieBotSlashCombo;
+                nzAnim?.TriggerSlash(comboStep);
+                Vector3 slashFwd = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 slashCenter = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + slashFwd * 1.15f;
+                ArenaVfxFactory.SpawnSlashEffect(
+                    arenaRoot,
+                    slashCenter,
+                    Quaternion.LookRotation(slashFwd, Vector3.up),
+                    followTarget: remoteAvatar.transform,
+                    localOffset: new Vector3(0f, 0.55f, 1.15f),
+                    comboStep: comboStep);
+                if (!localBunnySliding)
+                {
+                    applyDamageToLocal(24, 0f);
+                }
+                actionTimer = (comboStep == 3) ? 1.65f : 0.85f;
+                return;
+            }
+
+            if (normalZombieLungeTimer <= 0f)
+            {
+                normalZombieLunging = false;
+                nzAnim?.SetFeralLunging(false);
+                actionTimer = 1.6f;
+            }
             return;
         }
 
@@ -129,7 +187,6 @@ public class ArenaSparringBot
                 Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
                 var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
                 ArenaVfxFactory.SpawnBambooProjectile(arenaRoot, bStart, bBeamEnd, isMortar: true, blastScale: 4.4f);
-                dispatchVisuals(bambooMortarHitscan, bStart, bBeamEnd, bHasLos);
 
                 float impactDist = Vector3.Distance(bBeamEnd, pc.transform.position);
                 if (impactDist <= bambooMortarRadius)
@@ -262,22 +319,56 @@ public class ArenaSparringBot
                 Vector3 bStart = bambooAnim != null
                     ? bambooAnim.GetMuzzleWorldPosition()
                     : (remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + forwardFallback * 0.9f);
-                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
-                var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
-                ArenaVfxFactory.SpawnBambooProjectile(arenaRoot, bStart, bBeamEnd, isMortar: false, blastScale: 2.2f);
-                dispatchVisuals(bambooSlugHitscan, bStart, bBeamEnd, bHasLos && !localBunnySliding);
+                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.35f : 0.45f, 0f);
 
-                if (bHasLos)
-                {
-                    if (localBunnySliding)
+                float dist = Vector3.Distance(bStart, bTarget);
+                float gravity = 19.0f;
+                float flightTime = Mathf.Clamp(dist / 29.0f, 0.22f, 1.35f);
+                Vector3 delta = bTarget - bStart;
+                Vector3 launchVel = new Vector3(
+                    delta.x / flightTime,
+                    (delta.y + 0.5f * gravity * flightTime * flightTime) / flightTime,
+                    delta.z / flightTime);
+
+                ArenaVfxFactory.SpawnBambooSkillshot(
+                    arenaRoot,
+                    bStart,
+                    launchVel,
+                    gravity: gravity,
+                    hitRadius: 0.30f,
+                    maxLifetime: 2.8f,
+                    blastScale: 2.4f,
+                    ignoreCollider: c => c.transform == remoteAvatar.transform || c.transform.IsChildOf(remoteAvatar.transform),
+                    isTargetHitbox: c => c.GetComponent<PlayerController>() != null || c.GetComponentInParent<PlayerController>() != null,
+                    onImpact: (impactPos, directHit) =>
                     {
-                        showDodgedLabel("💨 DODGED CANNON WITH BUNNY SLIDE! 💨");
-                    }
-                    else
-                    {
-                        applyDamageToLocal(34, 0f);
-                    }
-                }
+                        if (pc == null) return;
+                        if (directHit)
+                        {
+                            if (localBunnySliding)
+                            {
+                                showDodgedLabel("💨 DODGED BOMB WITH BUNNY SLIDE! 💨");
+                            }
+                            else
+                            {
+                                applyDamageToLocal(42, 0f);
+                            }
+                            return;
+                        }
+
+                        float splashDist = Vector3.Distance(impactPos, pc.transform.position);
+                        if (splashDist <= 2.25f)
+                        {
+                            if (localBunnySliding)
+                            {
+                                showDodgedLabel("💨 DODGED BOMB WITH BUNNY SLIDE! 💨");
+                            }
+                            else
+                            {
+                                applyDamageToLocal(Mathf.RoundToInt(Mathf.Lerp(26f, 14f, splashDist / 2.25f)), 0f);
+                            }
+                        }
+                    });
                 return;
             }
 
@@ -288,6 +379,10 @@ public class ArenaSparringBot
             Vector3 target = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
 
             var (hasLos, beamEnd) = raycastLos(start, target);
+            if (activePlant == PlantType.Moonflower)
+            {
+                ArenaSfxPlayer.PlayMoonflowerLaser();
+            }
             HitscanAttackConfig botConfig = (activePlant == PlantType.Moonflower) ? moonflowerSolarBoltHitscan : roseThornHitscan;
             dispatchVisuals(botConfig, start, beamEnd, hasLos && !localBunnySliding);
 
@@ -305,15 +400,69 @@ public class ArenaSparringBot
         }
         else
         {
+            zombieBotActionCounter++;
+            Vector3 jumpDir = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+            float distToPlant = Vector3.Distance(pc.transform.position, remoteAvatar.transform.position);
+
             if (activeZombie == ZombieType.Buckethead)
             {
-                remoteIsBucketParrying = !remoteIsBucketParrying;
-                actionTimer = remoteIsBucketParrying ? 1.0f : 3.5f;
+                BucketheadUnitAnimator bhAnim = remoteAvatar.GetComponentInChildren<BucketheadUnitAnimator>(true);
+                if (remoteIsBucketParrying)
+                {
+                    remoteIsBucketParrying = false;
+                    actionTimer = 1.4f;
+                }
+                else if (distToPlant <= 3.7f && (zombieBotActionCounter % 3 != 0))
+                {
+                    zombieBotSlashCombo = (zombieBotSlashCombo % 3) + 1;
+                    int comboStep = zombieBotSlashCombo;
+                    bhAnim?.TriggerSlash(comboStep);
+                    Vector3 slashCenter = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + jumpDir * 1.15f;
+                    ArenaVfxFactory.SpawnSlashEffect(
+                        arenaRoot,
+                        slashCenter,
+                        Quaternion.LookRotation(jumpDir, Vector3.up),
+                        followTarget: remoteAvatar.transform,
+                        localOffset: new Vector3(0f, 0.55f, 1.15f),
+                        comboStep: comboStep);
+                    if (distToPlant <= 3.3f && !localBunnySliding)
+                    {
+                        applyDamageToLocal(comboStep == 3 ? 28 : 20, 0f);
+                    }
+                    actionTimer = (comboStep == 3) ? 1.85f : 0.85f;
+                }
+                else
+                {
+                    remoteIsBucketParrying = true;
+                    actionTimer = 1.0f;
+                }
             }
             else if (activeZombie == ZombieType.Bunny)
             {
-                remoteIsBunnySliding = !remoteIsBunnySliding;
-                actionTimer = remoteIsBunnySliding ? 0.9f : 2.5f;
+                if (!remoteIsBunnySliding && distToPlant <= 3.7f && (zombieBotActionCounter % 4 != 0))
+                {
+                    zombieBotSlashCombo = (zombieBotSlashCombo % 3) + 1;
+                    int comboStep = zombieBotSlashCombo;
+                    Vector3 slashCenter = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + jumpDir * 1.15f;
+                    ArenaVfxFactory.SpawnSlashEffect(
+                        arenaRoot,
+                        slashCenter,
+                        Quaternion.LookRotation(jumpDir, Vector3.up),
+                        followTarget: remoteAvatar.transform,
+                        localOffset: new Vector3(0f, 0.55f, 1.15f),
+                        comboStep: comboStep,
+                        lifetimeScale: 0.62f);
+                    if (distToPlant <= 3.3f && !localBunnySliding)
+                    {
+                        applyDamageToLocal(comboStep == 3 ? 24 : 16, 0f);
+                    }
+                    actionTimer = (comboStep == 3) ? 1.15f : 0.48f;
+                }
+                else
+                {
+                    remoteIsBunnySliding = !remoteIsBunnySliding;
+                    actionTimer = remoteIsBunnySliding ? 0.9f : 1.8f;
+                }
             }
             else if (activeZombie == ZombieType.Hazmat)
             {
@@ -336,14 +485,41 @@ public class ArenaSparringBot
                     dispatchVisuals(hazmatAcidShotHitscan, start, beamEnd, hasLos);
                     if (hasLos)
                     {
-                        int dmg = 20 + Mathf.RoundToInt(localArenaMaxHP * 0.04f);
-                        applyDamageToLocal(dmg, 0f);
+                        int dmg2 = 20 + Mathf.RoundToInt(localArenaMaxHP * 0.04f);
+                        applyDamageToLocal(dmg2, 0f);
                     }
                 }
             }
             else
             {
-                actionTimer = 2.5f;
+                NormalZombieUnitAnimator nzAnim = remoteAvatar.GetComponentInChildren<NormalZombieUnitAnimator>(true);
+                if (distToPlant <= 3.7f)
+                {
+                    zombieBotSlashCombo = (zombieBotSlashCombo % 3) + 1;
+                    int comboStep = zombieBotSlashCombo;
+                    nzAnim?.TriggerSlash(comboStep);
+                    Vector3 slashCenter = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + jumpDir * 1.15f;
+                    ArenaVfxFactory.SpawnSlashEffect(
+                        arenaRoot,
+                        slashCenter,
+                        Quaternion.LookRotation(jumpDir, Vector3.up),
+                        followTarget: remoteAvatar.transform,
+                        localOffset: new Vector3(0f, 0.55f, 1.15f),
+                        comboStep: comboStep);
+                    if (distToPlant <= 3.3f && !localBunnySliding)
+                    {
+                        applyDamageToLocal(comboStep == 3 ? 26 : 18, 0f);
+                    }
+                    actionTimer = (comboStep == 3) ? 1.65f : 0.72f;
+                }
+                else
+                {
+                    normalZombieLunging = true;
+                    normalZombieLungeTimer = 0.62f;
+                    knockbackVelocity = (jumpDir * 9.5f) + (Vector3.up * 4.0f);
+                    nzAnim?.SetFeralLunging(true);
+                    ArenaSfxPlayer.PlayZombieFlyLunge();
+                }
             }
         }
     }
