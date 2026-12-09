@@ -30,7 +30,7 @@ MonoBehaviour:
   secondaryAbilityTitle: 'Bucket Parry [RMB/E]'
   secondaryAbilityDamage: 0
   secondaryAbilityCooldown: 5
-  arenaAbilityHint: "[L-Click] Heavy Slash  \u2022  [R-Click / E / Q] Iron Bucket Parry (1s Block -> 3s Speed Boost, 5s CD)"
+  arenaAbilityHint: "[L-Click] Heavy Slash  \u2022  [R-Click / E / Q] Tank Bucket Block (2.5s Full Cover -> Parry Speed Boost, 5s CD)"
   zombieType: 1
   moveSpeed2D: 0.46
   bobFrequency2D: 4.2
@@ -39,7 +39,7 @@ MonoBehaviour:
   spitRange2D: 7
   spitAcidDamage2D: 30
   arenaFovBonus: 4
-  activeAbilityDuration: 1
+  activeAbilityDuration: 2.5
   secondaryEffectDuration: 3
   primaryHitscanConfig:
     abilityName: Ray Attack

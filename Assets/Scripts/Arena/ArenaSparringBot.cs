@@ -351,7 +351,7 @@ public class ArenaSparringBot
                             }
                             else
                             {
-                                applyDamageToLocal(42, 0f);
+                                applyDamageToLocal(36, 0f);
                             }
                             return;
                         }
@@ -365,7 +365,7 @@ public class ArenaSparringBot
                             }
                             else
                             {
-                                applyDamageToLocal(Mathf.RoundToInt(Mathf.Lerp(26f, 14f, splashDist / 2.25f)), 0f);
+                                applyDamageToLocal(Mathf.RoundToInt(Mathf.Lerp(22f, 12f, splashDist / 2.25f)), 0f);
                             }
                         }
                     });
@@ -434,15 +434,17 @@ public class ArenaSparringBot
                 else
                 {
                     remoteIsBucketParrying = true;
-                    actionTimer = 1.0f;
+                    actionTimer = 2.5f;
                 }
             }
             else if (activeZombie == ZombieType.Bunny)
             {
+                BunnyUnitAnimator bzAnim = remoteAvatar.GetComponentInChildren<BunnyUnitAnimator>(true);
                 if (!remoteIsBunnySliding && distToPlant <= 3.7f && (zombieBotActionCounter % 4 != 0))
                 {
                     zombieBotSlashCombo = (zombieBotSlashCombo % 3) + 1;
                     int comboStep = zombieBotSlashCombo;
+                    bzAnim?.TriggerSlash(comboStep);
                     Vector3 slashCenter = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + jumpDir * 1.15f;
                     ArenaVfxFactory.SpawnSlashEffect(
                         arenaRoot,

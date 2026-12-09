@@ -24,6 +24,7 @@ public class PlayerController : MonoBehaviour
     [HideInInspector] public float parrySpeedBonusTimer = 0f;
     [HideInInspector] public bool isBunnySliding = false;
     [HideInInspector] public bool isFeralLunging = false;
+    [HideInInspector] public bool isBucketParrying = false;
     [SerializeField] private float bunnySlideSpeedMultiplier = 1.48f;
     [SerializeField] private float bunnySlideFov = 92f;
     [SerializeField] private float feralLungeSpeedMultiplier = 2.45f;
@@ -124,6 +125,7 @@ public class PlayerController : MonoBehaviour
         isDurianRolling = false;
         isBunnySliding = false;
         isFeralLunging = false;
+        isBucketParrying = false;
         ResetDurianRollState();
         parrySpeedBonusMultiplier = 1.0f;
         parrySpeedBonusTimer = 0f;
@@ -155,6 +157,7 @@ public class PlayerController : MonoBehaviour
         isDurianRolling = false;
         isBunnySliding = false;
         isFeralLunging = false;
+        isBucketParrying = false;
         ResetDurianRollState();
         immobilizedTimer = 0f;
         parrySpeedBonusMultiplier = 1.0f;
@@ -185,6 +188,7 @@ public class PlayerController : MonoBehaviour
         isDurianRolling = false;
         isBunnySliding = false;
         isFeralLunging = false;
+        isBucketParrying = false;
         ResetDurianRollState();
     }
 
@@ -202,6 +206,7 @@ public class PlayerController : MonoBehaviour
         isDurianRolling = false;
         isBunnySliding = false;
         isFeralLunging = false;
+        isBucketParrying = false;
         ResetDurianRollState();
     }
 
@@ -389,6 +394,10 @@ public class PlayerController : MonoBehaviour
             float steerX = moveX * 0.22f;
             moveDir = (transform.forward + transform.right * steerX).normalized;
         }
+        else if (isBucketParrying)
+        {
+            moveDir = Vector3.zero;
+        }
         else if (isBunnySliding)
         {
             // While Bunny Zombie is sliding, propel forward low across the floor with responsive steering
@@ -412,7 +421,11 @@ public class PlayerController : MonoBehaviour
             currentSpeed *= parrySpeedBonusMultiplier;
         }
 
-        if (isFeralLunging)
+        if (isBucketParrying)
+        {
+            currentSpeed = 0f;
+        }
+        else if (isFeralLunging)
         {
             currentSpeed *= feralLungeSpeedMultiplier;
         }
@@ -430,13 +443,13 @@ public class PlayerController : MonoBehaviour
         }
 
         // Apply 0.5-second Landing Slowdown so player feels the landing impact
-        if (landingSlowTimer > 0f && !isDurianRolling && !isBunnySliding && !isFeralLunging)
+        if (landingSlowTimer > 0f && !isDurianRolling && !isBunnySliding && !isFeralLunging && !isBucketParrying)
         {
             currentSpeed *= landingSpeedMultiplier;
         }
 
-        // Handle Jumping (Spacebar) - disabled while immobilized, rolling, sliding, or lunging
-        if (!IsImmobilized && !isDurianRolling && !isBunnySliding && !isFeralLunging && (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump")) && groundedPlayer)
+        // Handle Jumping (Spacebar) - disabled while immobilized, rolling, sliding, lunging, or tank-blocking
+        if (!IsImmobilized && !isDurianRolling && !isBunnySliding && !isFeralLunging && !isBucketParrying && (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump")) && groundedPlayer)
         {
             playerVelocity.y = Mathf.Sqrt(jumpHeight * -2.0f * gravityValue);
         }
@@ -505,7 +518,7 @@ public class PlayerController : MonoBehaviour
             float targetTiltZ = isDurianRolling ? slideTilt : ((-moveX * strafeTiltAngle) + slideTilt);
             currentRollTilt = Mathf.Lerp(currentRollTilt, targetTiltZ, Time.deltaTime * strafeTiltSpeed);
 
-            float targetSlideDip = isBunnySliding ? -0.46f : (isFeralLunging ? -0.18f : 0f);
+            float targetSlideDip = isBunnySliding ? -0.46f : (isBucketParrying ? -0.48f : (isFeralLunging ? -0.18f : 0f));
             currentSlideCameraDip = Mathf.Lerp(currentSlideCameraDip, targetSlideDip, Time.deltaTime * 14.0f);
 
             float lungePitchOffset = isFeralLunging ? 7.5f : 0f;

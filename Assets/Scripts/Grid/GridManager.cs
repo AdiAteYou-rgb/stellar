@@ -118,7 +118,7 @@ public class GridManager : MonoBehaviour
     public int bambooMortarDirectDamage = 52;
     public int bambooMortarSplashDamage = 36;
     public float bambooMortarStunDuration = 1.2f;
-    public float bucketParryDuration = 1.0f;
+    public float bucketParryDuration = 2.5f;
     public float bucketParryCooldown = 5.0f;
     public float bucketParrySpeedDuration = 3.0f;
     public float bunnySlideDuration = 0.90f;

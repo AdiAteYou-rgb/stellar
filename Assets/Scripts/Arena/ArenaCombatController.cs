@@ -119,6 +119,7 @@ public class ArenaCombatController : MonoBehaviour
     private GameObject localHazmatPovVisual;
     private float bambooCannonRecoilTimer = 0f;
     private bool bambooCannonLastShotWasMortar = false;
+    private bool bambooReloadSfxPlayed = false;
     private GameObject localBambooCannonPovVisual;
 
     private bool arenaResolving = false;
@@ -509,6 +510,7 @@ public class ArenaCombatController : MonoBehaviour
         localHazmatPovVisual = null;
         bambooCannonRecoilTimer = 0f;
         bambooCannonLastShotWasMortar = false;
+        bambooReloadSfxPlayed = false;
         localBambooCannonPovVisual = null;
         isChargingRoseThorn = false;
         roseThornChargeTimer = 0f;
@@ -918,6 +920,7 @@ public class ArenaCombatController : MonoBehaviour
         {
             NormalZombieUnitAnimator nzAnim = remoteZombieVisualRoot.GetComponentInChildren<NormalZombieUnitAnimator>(true);
             BucketheadUnitAnimator bhAnim = remoteZombieVisualRoot.GetComponentInChildren<BucketheadUnitAnimator>(true);
+            BunnyUnitAnimator bzAnim = remoteZombieVisualRoot.GetComponentInChildren<BunnyUnitAnimator>(true);
             hasBucketAnim = bhAnim != null;
 
             if (nzAnim != null)
@@ -929,6 +932,12 @@ public class ArenaCombatController : MonoBehaviour
             else if (bhAnim != null)
             {
                 bhAnim.SetBlocking(remoteIsBucketParrying);
+                remoteZombieVisualRoot.localPosition = Vector3.zero;
+                remoteZombieVisualRoot.localRotation = Quaternion.identity;
+            }
+            else if (bzAnim != null)
+            {
+                bzAnim.SetSliding(remoteIsBunnySliding);
                 remoteZombieVisualRoot.localPosition = Vector3.zero;
                 remoteZombieVisualRoot.localRotation = Quaternion.identity;
             }
@@ -1170,6 +1179,8 @@ public class ArenaCombatController : MonoBehaviour
             nzAnim?.TriggerSlash(comboStep);
             BucketheadUnitAnimator bhAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<BucketheadUnitAnimator>(true) : null;
             bhAnim?.TriggerSlash(comboStep);
+            BunnyUnitAnimator bzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<BunnyUnitAnimator>(true) : null;
+            bzAnim?.TriggerSlash(comboStep);
             ZombieType activeZombie = (clashingZombie != null) ? clashingZombie.zombieType : clashingZombieType;
             float fxLifeScale = activeZombie == ZombieType.Bunny ? 0.65f : 1.0f;
             Quaternion rot = endPos.sqrMagnitude > 0.001f ? Quaternion.LookRotation(endPos) : Quaternion.identity;
@@ -1369,7 +1380,7 @@ public class ArenaCombatController : MonoBehaviour
             }
             if (localZombieHandsPovVisual != null)
             {
-                localZombieHandsPovVisual.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
+                localZombieHandsController?.BindCamera(cam.transform);
                 localZombieHandsController?.SetLunging(isFeralLungingLocal);
             }
         }
@@ -1389,31 +1400,41 @@ public class ArenaCombatController : MonoBehaviour
                 Vector3 reloadOffset = Vector3.zero;
 
                 Transform reloadShellTf = localBambooCannonPovVisual.transform.Find("BC_PovReloadShell");
-                bool isReloading = bambooCannonRecoilTimer <= 0.01f && arenaAbilityCooldownTimer > 0.02f && arenaPrimaryMaxCooldown > 0.1f;
+                bool isReloading = !bambooCannonLastShotWasMortar && bambooCannonRecoilTimer <= 0.01f && arenaAbilityCooldownTimer > 0.03f && arenaPrimaryMaxCooldown > 0.1f;
                 if (isReloading)
                 {
+                    if (!bambooReloadSfxPlayed)
+                    {
+                        bambooReloadSfxPlayed = true;
+                        ArenaSfxPlayer.PlayBambooReload();
+                    }
+
                     float reloadProgress = 1f - Mathf.Clamp01(arenaAbilityCooldownTimer / Mathf.Max(0.1f, arenaPrimaryMaxCooldown));
-                    float openAmt = reloadProgress < 0.28f
-                        ? Mathf.SmoothStep(0f, 1f, reloadProgress / 0.28f)
+                    float openAmt = reloadProgress < 0.24f
+                        ? Mathf.SmoothStep(0f, 1f, reloadProgress / 0.24f)
                         : (reloadProgress < 0.72f ? 1f : Mathf.SmoothStep(1f, 0f, (reloadProgress - 0.72f) / 0.28f));
 
-                    pitchAngle += 18f * openAmt;
-                    yawAngle += -10f * openAmt;
-                    rollAngle += 24f * openAmt;
-                    reloadOffset = new Vector3(0.03f * openAmt, -0.04f * openAmt, -0.05f * openAmt);
+                    // Seating dip when the bomb drops into breech + crisp lock snap back into aim!
+                    float dipImpulse = -0.048f * Mathf.Exp(-Mathf.Pow((reloadProgress - 0.64f) / 0.06f, 2f));
+                    float lockFwd = reloadProgress >= 0.72f ? Mathf.Sin(((reloadProgress - 0.72f) / 0.28f) * Mathf.PI) * 0.065f : 0f;
+
+                    pitchAngle += 34f * openAmt + (dipImpulse * 160f);
+                    yawAngle += -26f * openAmt;
+                    rollAngle += 42f * openAmt;
+                    reloadOffset = new Vector3(-0.10f * openAmt, 0.06f * openAmt + dipImpulse, -0.06f * openAmt + lockFwd);
 
                     if (reloadShellTf != null)
                     {
-                        if (reloadProgress >= 0.20f && reloadProgress <= 0.80f)
+                        if (reloadProgress >= 0.14f && reloadProgress <= 0.72f)
                         {
-                            float shellT = Mathf.Clamp01((reloadProgress - 0.20f) / 0.52f);
-                            float arc = Mathf.Sin(shellT * Mathf.PI) * 0.07f;
+                            float shellT = Mathf.Clamp01((reloadProgress - 0.14f) / 0.54f);
+                            float arc = Mathf.Sin(shellT * Mathf.PI) * 0.14f;
                             if (!reloadShellTf.gameObject.activeSelf) reloadShellTf.gameObject.SetActive(true);
                             reloadShellTf.localPosition = Vector3.Lerp(
-                                new Vector3(-0.08f, -0.22f, -0.10f),
+                                new Vector3(-0.16f, -0.32f, -0.10f),
                                 new Vector3(0f, 0.02f, 0.08f),
                                 shellT) + new Vector3(0f, arc, 0f);
-                            reloadShellTf.localRotation = Quaternion.Euler(shellT * 90f, 0f, 0f);
+                            reloadShellTf.localRotation = Quaternion.Euler(shellT * 110f, 0f, shellT * -25f);
                         }
                         else if (reloadShellTf.gameObject.activeSelf)
                         {
@@ -1421,9 +1442,12 @@ public class ArenaCombatController : MonoBehaviour
                         }
                     }
                 }
-                else if (reloadShellTf != null && reloadShellTf.gameObject.activeSelf)
+                else
                 {
-                    reloadShellTf.gameObject.SetActive(false);
+                    if (reloadShellTf != null && reloadShellTf.gameObject.activeSelf)
+                    {
+                        reloadShellTf.gameObject.SetActive(false);
+                    }
                 }
 
                 localBambooCannonPovVisual.transform.position = cam.transform.position
@@ -1469,6 +1493,7 @@ public class ArenaCombatController : MonoBehaviour
         if (isBucketParryingLocal)
         {
             bucketParryTimer -= Time.deltaTime;
+            pc.isBucketParrying = true;
             if (localBucketParryVisual == null && arena3DRoot != null)
             {
                 localBucketParryVisual = ArenaModelFactory.CreateLocalParryShieldVisual(arena3DRoot.transform);
@@ -1481,12 +1506,14 @@ public class ArenaCombatController : MonoBehaviour
             if (bucketParryTimer <= 0f)
             {
                 isBucketParryingLocal = false;
+                pc.isBucketParrying = false;
                 if (localBucketParryVisual != null)
                 {
                     Destroy(localBucketParryVisual);
                     localBucketParryVisual = null;
                 }
             }
+            return true;
         }
 
         if (isBunnySlidingLocal)
@@ -1756,14 +1783,6 @@ public class ArenaCombatController : MonoBehaviour
 
     private void TriggerLocalBucketParrySuccess(int incomingDamage)
     {
-        isBucketParryingLocal = false;
-        bucketParryTimer = 0f;
-        if (localBucketParryVisual != null)
-        {
-            Destroy(localBucketParryVisual);
-            localBucketParryVisual = null;
-        }
-
         float bonusPct = Mathf.Clamp(incomingDamage * 1.8f, 25f, 140f);
         float speedMul = 1.0f + (bonusPct / 100f);
 
@@ -1787,6 +1806,7 @@ public class ArenaCombatController : MonoBehaviour
 
         isBucketParryingLocal = false;
         bucketParryTimer = 0f;
+        if (pc != null) pc.isBucketParrying = false;
         if (localBucketParryVisual != null)
         {
             Destroy(localBucketParryVisual);
@@ -1803,6 +1823,7 @@ public class ArenaCombatController : MonoBehaviour
         bucketParryTimer = grid.bucketParryDuration;
         arenaSecondaryCooldownTimer = grid.bucketParryCooldown;
         arenaSecondaryMaxCooldown = grid.bucketParryCooldown;
+        if (pc != null) pc.isBucketParrying = true;
         grid.NotifyArenaAbilityFx("PARRY_START", pc.transform.position, pc.transform.forward);
     }
 
@@ -2204,6 +2225,7 @@ public class ArenaCombatController : MonoBehaviour
         arenaPrimaryMaxCooldown = 1.15f;
         bambooCannonRecoilTimer = 0.22f;
         bambooCannonLastShotWasMortar = false;
+        bambooReloadSfxPlayed = false;
         Camera aimCam = GetCharacterAimCamera(pc);
         if (aimCam == null) return;
 
@@ -2258,19 +2280,19 @@ public class ArenaCombatController : MonoBehaviour
                 {
                     if (remoteIsBucketParrying)
                     {
-                        RegisterArenaParriedByOpponent(48);
+                        RegisterArenaParriedByOpponent(40);
                     }
                     else
                     {
-                        DealDamageToOpponent(48, "BAMBOO BOMB DIRECT HIT (48 DMG)!", 0f);
+                        DealDamageToOpponent(40, "BAMBOO BOMB DIRECT HIT (40 DMG)!", 0f);
                     }
                     return;
                 }
 
                 float splashDist = Vector3.Distance(impactPos, remoteArenaAvatar.transform.position);
-                if (splashDist <= 2.35f)
+                if (splashDist <= 2.25f)
                 {
-                    int splashDmg = Mathf.RoundToInt(Mathf.Lerp(32f, 18f, splashDist / 2.35f));
+                    int splashDmg = Mathf.RoundToInt(Mathf.Lerp(24f, 14f, splashDist / 2.25f));
                     if (remoteIsBucketParrying)
                     {
                         RegisterArenaParriedByOpponent(splashDmg);

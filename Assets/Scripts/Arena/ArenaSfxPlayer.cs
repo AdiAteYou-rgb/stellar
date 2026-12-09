@@ -12,6 +12,7 @@ public static class ArenaSfxPlayer
     private static AudioClip moonflowerLaserClip;
     private static AudioClip explosionSmallClip;
     private static AudioClip explosionBigClip;
+    private static AudioClip bambooReloadClip;
     private static bool clipsLoaded;
 
     public static void PlayZombieFlyLunge(float volumeScale = 1f)
@@ -34,6 +35,11 @@ public static class ArenaSfxPlayer
         PlayClip(ref explosionBigClip, "Audio/Sfx_ExplosionBig", 0.90f * volumeScale, 0.92f, 1.04f);
     }
 
+    public static void PlayBambooReload(float volumeScale = 1f)
+    {
+        PlayClip(ref bambooReloadClip, "Audio/Sfx_BambooReload", 0.72f * volumeScale, 0.97f, 1.03f);
+    }
+
     private static void EnsureClipsLoaded()
     {
         if (clipsLoaded) return;
@@ -42,6 +48,7 @@ public static class ArenaSfxPlayer
         moonflowerLaserClip = Resources.Load<AudioClip>("Audio/Sfx_MoonflowerLaser");
         explosionSmallClip = Resources.Load<AudioClip>("Audio/Sfx_ExplosionSmall");
         explosionBigClip = Resources.Load<AudioClip>("Audio/Sfx_ExplosionBig");
+        bambooReloadClip = Resources.Load<AudioClip>("Audio/Sfx_BambooReload");
     }
 
     private static void PlayClip(ref AudioClip clip, string resourcePath, float volume, float minPitch, float maxPitch)

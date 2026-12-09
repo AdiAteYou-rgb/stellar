@@ -199,11 +199,63 @@ def gen_explosion_big():
     return out
 
 
+def gen_bamboo_reload():
+    rng = random.Random(505)
+    dur = 0.86
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+
+    ph_knock = 0.0
+    ph_drop = 0.0
+    ph_latch = 0.0
+    lp_wood = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+
+        # Stage 1 (t=0.04s): Hollow bamboo breech hinge open click + wooden slide
+        s1 = 0.0
+        if 0.03 <= t <= 0.19:
+            u1 = t - 0.03
+            ph_knock += 2.0 * math.pi * (420.0 + 180.0 * math.exp(-u1 * 40.0)) / SAMPLE_RATE
+            hollow_tap = (math.sin(ph_knock) + 0.45 * math.sin(ph_knock * 1.9)) * math.exp(-u1 * 36.0)
+            s1 = hollow_tap * 0.65
+
+        # Stage 2 (t=0.28..0.58s): Bomb drops into bore -> resonant bamboo tube thunk + slide lock
+        s2 = 0.0
+        if 0.28 <= t <= 0.62:
+            u2 = t - 0.28
+            f_drop = 155.0 + 135.0 * math.exp(-u2 * 18.0)
+            ph_drop += 2.0 * math.pi * f_drop / SAMPLE_RATE
+            tube_thump = math.tanh(math.sin(ph_drop) * 1.45) * math.exp(-u2 * 14.0)
+            slide_rub = rng.uniform(-1.0, 1.0)
+            lp_wood += make_lowpass(1200.0) * (slide_rub - lp_wood)
+            s2 = (tube_thump * 0.82 + lp_wood * 0.26 * math.exp(-u2 * 18.0))
+
+        # Stage 3 (t=0.58..0.84s): Crisp brass chamber latch *clack-ring* ready!
+        s3 = 0.0
+        if t >= 0.58:
+            u3 = t - 0.58
+            f_latch = 720.0 + 960.0 * math.exp(-u3 * 45.0)
+            ph_latch += 2.0 * math.pi * f_latch / SAMPLE_RATE
+            metal_snap = (
+                0.55 * math.sin(ph_latch)
+                + 0.35 * math.sin(ph_latch * 2.45)
+                + 0.25 * rng.uniform(-1.0, 1.0) * math.exp(-u3 * 90.0)
+            ) * math.exp(-u3 * 22.0)
+            s3 = metal_snap * 0.78
+
+        env = 1.0 - max(0.0, (t / dur - 0.90) / 0.10)
+        out[i] = (s1 + s2 + s3) * env
+
+    return out
+
+
 def main():
     save_wav("Sfx_ZombieFlyLunge.wav", gen_zombie_fly_lunge())
     save_wav("Sfx_MoonflowerLaser.wav", gen_moonflower_laser())
     save_wav("Sfx_ExplosionSmall.wav", gen_explosion_small())
     save_wav("Sfx_ExplosionBig.wav", gen_explosion_big())
+    save_wav("Sfx_BambooReload.wav", gen_bamboo_reload())
 
 
 if __name__ == "__main__":

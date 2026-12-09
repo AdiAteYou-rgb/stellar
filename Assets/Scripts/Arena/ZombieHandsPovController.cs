@@ -27,6 +27,17 @@ public sealed class ZombieHandsPovController : MonoBehaviour
     private bool hasLastPos;
     private float walkAmount = 0f;
     private float swingSpeedMultiplier = 1f;
+    private float bobPhase = 0f;
+    private Transform boundCamera;
+
+    public void BindCamera(Transform cameraTransform)
+    {
+        boundCamera = cameraTransform;
+        if (boundCamera != null)
+        {
+            transform.SetPositionAndRotation(boundCamera.position, boundCamera.rotation);
+        }
+    }
 
     private void Awake()
     {
@@ -93,27 +104,33 @@ public sealed class ZombieHandsPovController : MonoBehaviour
         ResolvePivots();
         if (leftHandPivot == null || rightHandPivot == null) return;
 
-        float dt = Time.deltaTime;
+        if (boundCamera != null)
+        {
+            transform.SetPositionAndRotation(boundCamera.position, boundCamera.rotation);
+        }
+
+        float dt = Mathf.Min(Time.deltaTime, 0.05f);
         if (hasLastPos && dt > 0.0001f)
         {
             float spd = new Vector2(transform.position.x - lastWorldPos.x, transform.position.z - lastWorldPos.z).magnitude / dt;
-            float targetWalk = Mathf.Clamp01(spd / 5.5f);
-            walkAmount = Mathf.Lerp(walkAmount, targetWalk, 1f - Mathf.Exp(-10f * dt));
+            float targetWalk = Mathf.Clamp01(spd / 7.5f);
+            walkAmount = Mathf.Lerp(walkAmount, targetWalk, 1f - Mathf.Exp(-7f * dt));
         }
         lastWorldPos = transform.position;
         hasLastPos = true;
 
         lungeBlend = Mathf.MoveTowards(lungeBlend, isLunging ? 1f : 0f, dt * 10f);
 
-        float bobRate = Mathf.Lerp(2.4f, 8.5f, walkAmount) * Mathf.Lerp(1f, 1.35f, Mathf.Clamp01(swingSpeedMultiplier - 1f));
-        float bobAmp = Mathf.Lerp(0.010f, 0.026f, walkAmount) * (1f - lungeBlend * 0.7f);
-        float swayY = Mathf.Sin(Time.time * bobRate) * bobAmp;
-        float swayX = Mathf.Cos(Time.time * bobRate * 0.5f) * bobAmp * 0.6f;
+        float bobRate = Mathf.Lerp(2.2f, 6.2f, walkAmount);
+        bobPhase = Mathf.Repeat(bobPhase + dt * bobRate, Mathf.PI * 2f);
+        float bobAmp = Mathf.Lerp(0.006f, 0.015f, walkAmount) * (1f - lungeBlend * 0.7f);
+        float swayY = Mathf.Sin(bobPhase) * bobAmp;
+        float swayX = Mathf.Cos(bobPhase * 0.5f) * bobAmp * 0.55f;
 
         Vector3 lPos = LeftRestPos + new Vector3(swayX, swayY, 0f);
-        Vector3 lEuler = LeftRestEuler + new Vector3(swayY * 140f, 0f, 0f);
+        Vector3 lEuler = LeftRestEuler + new Vector3(swayY * 90f, 0f, 0f);
         Vector3 rPos = RightRestPos + new Vector3(-swayX, -swayY * 0.8f, 0f);
-        Vector3 rEuler = RightRestEuler + new Vector3(-swayY * 140f, 0f, 0f);
+        Vector3 rEuler = RightRestEuler + new Vector3(-swayY * 90f, 0f, 0f);
 
         if (lungeBlend > 0.001f)
         {

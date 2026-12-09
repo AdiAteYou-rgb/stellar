@@ -57,9 +57,9 @@ public class ZombieDefinitionSO : UnitDefinitionSO
                 def.secondaryAbilityTitle = "Bucket Parry [RMB/E]";
                 def.secondaryAbilityDamage = 0;
                 def.secondaryAbilityCooldown = 5.0f;
-                def.activeAbilityDuration = 1.0f;
+                def.activeAbilityDuration = 2.5f;
                 def.secondaryEffectDuration = 3.0f;
-                def.arenaAbilityHint = "[L-Click] Heavy Slash  •  [R-Click / E / Q] Iron Bucket Parry (1s Block -> 3s Speed Boost, 5s CD)";
+                def.arenaAbilityHint = "[L-Click] Heavy Slash  •  [R-Click / E / Q] Tank Bucket Block (2.5s Full Cover -> Parry Speed Boost, 5s CD)";
                 def.primaryHitscanConfig = new HitscanAttackConfig();
                 def.secondaryHitscanConfig = new HitscanAttackConfig();
                 break;

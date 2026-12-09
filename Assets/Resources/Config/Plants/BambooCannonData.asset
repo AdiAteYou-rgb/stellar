@@ -24,13 +24,13 @@ MonoBehaviour:
   arenaVisualPrefab3D: {fileID: 8215843299303093231, guid: 7287acca91e360145a1f9b053fe66bf5, type: 3}
   primaryAbilityTitle: 'Skillshot Bomb [LMB]
 
-    48 DMG'
-  primaryAbilityDamage: 48
+    40 DMG'
+  primaryAbilityDamage: 40
   primaryAbilityCooldown: 1.15
   secondaryAbilityTitle: "Mortar Blast [RMB/E]\n52 DMG \u2022 AoE+Stun"
   secondaryAbilityDamage: 52
   secondaryAbilityCooldown: 6.5
-  arenaAbilityHint: "[L-Click] Arcing Skillshot Bomb (48 DMG Direct / 28 Splash)  \u2022  [R-Click / E] Concussion Mortar (52 DMG Direct / AoE + 1.2s Stun)"
+  arenaAbilityHint: "[L-Click] Arcing Skillshot Bomb (40 DMG Direct / 14-24 Splash)  \u2022  [R-Click / E] Concussion Mortar (52 DMG Direct / AoE + 1.2s Stun)"
   plantType: 3
   tileSpanX: 2
   actionInterval2D: 3.4

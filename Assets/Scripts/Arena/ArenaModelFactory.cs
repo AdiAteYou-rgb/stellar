@@ -501,13 +501,13 @@ public static class ArenaModelFactory
             CreatePart(PrimitiveType.Cube, "SideLeaf", instance.transform, new Vector3(-0.13f, 0.08f, 0.16f), Quaternion.Euler(10f, -15f, 35f), new Vector3(0.12f, 0.025f, 0.06f), bambooLightMat);
         }
 
-        // Hidden reload shell for the main cooldown reload animation
+        // Prominent reload shell for main ability cooldown chambering animation
         GameObject shellPrefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_BambooSlug");
         if (shellPrefab != null)
         {
             GameObject reloadShell = Object.Instantiate(shellPrefab, instance.transform, false);
             reloadShell.name = "BC_PovReloadShell";
-            reloadShell.transform.localScale = Vector3.one * 0.34f;
+            reloadShell.transform.localScale = Vector3.one * 0.62f;
             reloadShell.SetActive(false);
         }
 
