@@ -56,14 +56,14 @@ namespace Stellar.Combat
 
         [SerializeField] private RayParticleStyle roseHeavyVolleyStyle = new RayParticleStyle
         {
-            primaryColor = new Color(1.0f, 0.06f, 0.52f, 1.0f),
-            secondaryColor = new Color(1.0f, 0.40f, 0.85f, 1.0f),
-            beamWidth = 0.14f,
-            particleSize = 0.30f,
-            particlesPerMeter = 6.5f,
-            beamLifetime = 0.30f,
-            impactBurstCount = 26,
-            impactSpeed = 7.0f,
+            primaryColor = new Color(1.0f, 0.22f, 0.65f, 1.0f),
+            secondaryColor = new Color(1.0f, 0.92f, 0.60f, 1.0f),
+            beamWidth = 0.12f,
+            particleSize = 0.22f,
+            particlesPerMeter = 4.0f,
+            beamLifetime = 0.36f,
+            impactBurstCount = 32,
+            impactSpeed = 7.5f,
             impactSize = 0.30f
         };
 

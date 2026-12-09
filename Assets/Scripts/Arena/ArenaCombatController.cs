@@ -11,6 +11,13 @@ public class ArenaCombatController : MonoBehaviour
     private GridManager grid;
     private readonly ArenaSparringBot sparringBot = new ArenaSparringBot();
     private readonly ArenaHudRenderer hudRenderer = new ArenaHudRenderer();
+    private readonly ArenaLowHealthEffect lowHealthEffect = new ArenaLowHealthEffect();
+
+    [Header("Low Health Red Vignette & SFX")]
+    [Range(0.10f, 0.90f)] [SerializeField] private float lowHpVignetteStartPercent = 0.50f;
+    [Range(0.10f, 0.90f)] [SerializeField] private float lowHpSfxStartPercent = 0.45f;
+    [Range(0.0f, 1.0f)] [SerializeField] private float lowHpHeartbeatVolume = 0.85f;
+    [SerializeField] private AudioClip lowHpHeartbeatClipOverride;
 
     // Clash & zoom state
     private bool isZoomingIntoClash = false;
@@ -106,6 +113,7 @@ public class ArenaCombatController : MonoBehaviour
     private float hazmatGunRecoilTimer = 0f;
     private GameObject localHazmatPovVisual;
     private float bambooCannonRecoilTimer = 0f;
+    private bool bambooCannonLastShotWasMortar = false;
     private GameObject localBambooCannonPovVisual;
 
     private bool arenaResolving = false;
@@ -136,6 +144,12 @@ public class ArenaCombatController : MonoBehaviour
         isIn3DArena = false;
         arenaResolving = false;
         sparringBot.Reset();
+        lowHealthEffect.Reset();
+    }
+
+    private void OnDisable()
+    {
+        lowHealthEffect.Reset();
     }
 
     // ==================== CLASH TRIGGER & ZOOM ====================
@@ -331,6 +345,15 @@ public class ArenaCombatController : MonoBehaviour
 
         if (arenaResolving)
         {
+            lowHealthEffect.Update(
+                transform,
+                isActive: false,
+                hpPercent: 1f,
+                dt: Time.deltaTime,
+                vignetteStartPct: lowHpVignetteStartPercent,
+                sfxStartPct: lowHpSfxStartPercent,
+                maxVolume: lowHpHeartbeatVolume,
+                clipOverride: lowHpHeartbeatClipOverride);
             arenaResolveTimer -= Time.deltaTime;
             if (arenaResolveTimer <= 0f)
             {
@@ -340,6 +363,16 @@ public class ArenaCombatController : MonoBehaviour
         }
 
         UpdateArenaCombat();
+        float localHpPct = (float)localArenaCurrentHP / Mathf.Max(1, localArenaMaxHP);
+        lowHealthEffect.Update(
+            transform,
+            isActive: true,
+            hpPercent: localHpPct,
+            dt: Time.deltaTime,
+            vignetteStartPct: lowHpVignetteStartPercent,
+            sfxStartPct: lowHpSfxStartPercent,
+            maxVolume: lowHpHeartbeatVolume,
+            clipOverride: lowHpHeartbeatClipOverride);
 
         if (isHostOrSolo)
         {
@@ -419,6 +452,9 @@ public class ArenaCombatController : MonoBehaviour
             feralLungeDuration = grid.feralLungeDuration,
             arenaResolving = arenaResolving,
             arenaZombieWon = arenaZombieWon,
+            lowHpSeverity = lowHealthEffect.VignetteSeverity,
+            lowHpHeartbeatPulse = lowHealthEffect.HeartbeatPulse,
+            localDamageFlash = lowHealthEffect.DamageFlash,
             playerController = grid.GetPrimaryPlayerController(),
             gameConfig = grid.GameConfig
         };
@@ -433,6 +469,7 @@ public class ArenaCombatController : MonoBehaviour
         isIn3DArena = true;
         arenaResolving = false;
         arenaPoseSendTimer = 0f;
+        lowHealthEffect.Reset();
         grid.Pause2DMusic();
 
         bool isZombie = grid.GetEffectiveLocalRole() == MultiplayerMenuManager.PlayerRole.Zombie;
@@ -466,6 +503,7 @@ public class ArenaCombatController : MonoBehaviour
         hazmatGunRecoilTimer = 0f;
         localHazmatPovVisual = null;
         bambooCannonRecoilTimer = 0f;
+        bambooCannonLastShotWasMortar = false;
         localBambooCannonPovVisual = null;
         isChargingRoseThorn = false;
         roseThornChargeTimer = 0f;
@@ -562,6 +600,7 @@ public class ArenaCombatController : MonoBehaviour
         arenaResolving = true;
         arenaZombieWon = zombieWon;
         arenaResolveTimer = grid.arenaResultPauseDuration;
+        lowHealthEffect.StopAudio();
 
         PlayerController pc = grid.GetPrimaryPlayerController();
         if (pc != null) pc.inputFrozen = true;
@@ -628,6 +667,7 @@ public class ArenaCombatController : MonoBehaviour
         hasRemoteArenaPose = false;
         localInitiatedCurrentClash = false;
         sparringBot.Reset();
+        lowHealthEffect.Reset();
         localAbilityLockTimer = 0f;
         remoteAbilityLockedTimer = 0f;
 
@@ -1005,6 +1045,7 @@ public class ArenaCombatController : MonoBehaviour
         }
 
         localArenaCurrentHP = Mathf.Max(0, localArenaCurrentHP - damage);
+        lowHealthEffect.TriggerDamageHit((float)damage / Mathf.Max(1, localArenaMaxHP));
         arenaHitIndicatorTimer = 0.75f;
         arenaLastHitLabel = $"TOOK {damage} DMG!";
 
@@ -1049,17 +1090,38 @@ public class ArenaCombatController : MonoBehaviour
         }
         else if (fxType == "THORN")
         {
+            RoseUnitAnimator roseAnim = remotePlantVisualRoot != null ? remotePlantVisualRoot.GetComponentInChildren<RoseUnitAnimator>(true) : null;
+            roseAnim?.TriggerNormalAttack();
             DispatchHitscanVisuals(grid.GetRoseThornConfig(), startPos, endPos, false);
+        }
+        else if (fxType == "ROSE_LASER")
+        {
+            RoseUnitAnimator roseAnim = remotePlantVisualRoot != null ? remotePlantVisualRoot.GetComponentInChildren<RoseUnitAnimator>(true) : null;
+            roseAnim?.TriggerLaserAttack(normalizedStartTime: 0.20f, showBakedStubBeam: false);
+            Vector3 muzzlePos = roseAnim != null ? roseAnim.GetLaserMuzzleWorldPosition() : startPos;
+            Vector3 hitNormal = (muzzlePos - endPos).sqrMagnitude > 0.001f ? (muzzlePos - endPos).normalized : Vector3.back;
+            ArenaVfxFactory.SpawnRoseBigLaser(arena3DRoot.transform, muzzlePos, endPos, true, hitNormal);
+            DispatchHitscanVisuals(grid.GetRoseHeavyVolleyConfig(), muzzlePos, endPos, false);
         }
         else if (fxType == "SLASH")
         {
             Quaternion rot = endPos.sqrMagnitude > 0.001f ? Quaternion.LookRotation(endPos) : Quaternion.identity;
-            ArenaVfxFactory.SpawnSlashEffect(arena3DRoot.transform, startPos, rot);
+            ArenaVfxFactory.SpawnSlashEffect(
+                arena3DRoot.transform,
+                startPos,
+                rot,
+                followTarget: remoteArenaAvatar != null ? remoteArenaAvatar.transform : null,
+                localOffset: new Vector3(0f, 0.35f, 1.15f));
         }
         else if (fxType == "DURIAN_BASH")
         {
             Quaternion rot = endPos.sqrMagnitude > 0.001f ? Quaternion.LookRotation(endPos) : Quaternion.identity;
-            ArenaVfxFactory.SpawnDurianSpikeBurst(arena3DRoot.transform, startPos, rot);
+            ArenaVfxFactory.SpawnDurianSpikeBurst(
+                arena3DRoot.transform,
+                startPos,
+                rot,
+                followTarget: remoteArenaAvatar != null ? remoteArenaAvatar.transform : null,
+                localOffset: new Vector3(0f, 0.25f, 1.25f));
         }
         else if (fxType == "PARRY")
         {
@@ -1080,13 +1142,19 @@ public class ArenaCombatController : MonoBehaviour
         }
         else if (fxType == "BAMBOO_SLUG")
         {
-            DispatchHitscanVisuals(grid.GetBambooSlugConfig(), startPos, endPos, false);
-            ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot.transform, endPos, 2.2f);
+            BambooCannonUnitAnimator bambooAnim = remotePlantVisualRoot != null ? remotePlantVisualRoot.GetComponentInChildren<BambooCannonUnitAnimator>(true) : null;
+            bambooAnim?.TriggerSlugAttack();
+            Vector3 muzzlePos = bambooAnim != null ? bambooAnim.GetMuzzleWorldPosition() : startPos;
+            DispatchHitscanVisuals(grid.GetBambooSlugConfig(), muzzlePos, endPos, false);
+            ArenaVfxFactory.SpawnBambooProjectile(arena3DRoot.transform, muzzlePos, endPos, isMortar: false, blastScale: 2.2f);
         }
         else if (fxType == "BAMBOO_MORTAR")
         {
-            DispatchHitscanVisuals(grid.GetBambooMortarConfig(), startPos, endPos, false);
-            ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot.transform, endPos, 4.6f);
+            BambooCannonUnitAnimator bambooAnim = remotePlantVisualRoot != null ? remotePlantVisualRoot.GetComponentInChildren<BambooCannonUnitAnimator>(true) : null;
+            bambooAnim?.TriggerMortarAttack(normalizedStartTime: 0.28f);
+            Vector3 muzzlePos = bambooAnim != null ? bambooAnim.GetMuzzleWorldPosition() : startPos;
+            DispatchHitscanVisuals(grid.GetBambooMortarConfig(), muzzlePos, endPos, false);
+            ArenaVfxFactory.SpawnBambooProjectile(arena3DRoot.transform, muzzlePos, endPos, isMortar: true, blastScale: 4.6f);
         }
     }
 
@@ -1143,6 +1211,7 @@ public class ArenaCombatController : MonoBehaviour
                 grid.bambooMortarSplashDamage,
                 grid.GetMoonflowerSolarBoltConfig(),
                 grid.GetRoseThornConfig(),
+                grid.GetRoseHeavyVolleyConfig(),
                 grid.GetHazmatAcidShotConfig(),
                 grid.GetHazmatSludgeBlastConfig(),
                 grid.GetBambooSlugConfig(),
@@ -1200,11 +1269,23 @@ public class ArenaCombatController : MonoBehaviour
             {
                 float recoilBack = Mathf.Clamp01(bambooCannonRecoilTimer / 0.36f) * 0.18f;
                 float bobY = Mathf.Sin(Time.time * 3.6f) * 0.008f;
+                float pitchAngle = bambooCannonLastShotWasMortar ? -recoilBack * 72f : -recoilBack * 38f;
                 localBambooCannonPovVisual.transform.position = cam.transform.position
                     + cam.transform.forward * (0.58f - recoilBack)
                     + cam.transform.right * 0.36f
                     - cam.transform.up * (0.28f + bobY);
-                localBambooCannonPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(-recoilBack * 38f, -5f, 0f);
+                localBambooCannonPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(pitchAngle, -5f, 0f);
+
+                Transform povFlashTf = localBambooCannonPovVisual.transform.Find("VisualPivot/BC_PovMuzzleFlash");
+                if (povFlashTf != null && povFlashTf.TryGetComponent<Renderer>(out Renderer flashRend))
+                {
+                    float flashThreshold = bambooCannonLastShotWasMortar ? 0.24f : 0.13f;
+                    bool showFlash = bambooCannonRecoilTimer > flashThreshold;
+                    if (flashRend.enabled != showFlash)
+                    {
+                        flashRend.enabled = showFlash;
+                    }
+                }
             }
         }
 
@@ -1296,7 +1377,14 @@ public class ArenaCombatController : MonoBehaviour
                 feralLungeHitDealt = true;
                 Vector3 slashCenter = cam != null ? cam.transform.position + cam.transform.forward * 1.15f : pc.transform.position + pc.transform.forward * 1.15f;
                 Quaternion slashRot = cam != null ? cam.transform.rotation : pc.transform.rotation;
-                ArenaVfxFactory.SpawnSlashEffect(arena3DRoot != null ? arena3DRoot.transform : null, slashCenter, slashRot);
+                Transform slashFollow = cam != null ? cam.transform : pc.transform;
+                Vector3 slashOffset = cam != null ? new Vector3(0f, 0f, 1.15f) : new Vector3(0f, 0.55f, 1.15f);
+                ArenaVfxFactory.SpawnSlashEffect(
+                    arena3DRoot != null ? arena3DRoot.transform : null,
+                    slashCenter,
+                    slashRot,
+                    followTarget: slashFollow,
+                    localOffset: slashOffset);
                 grid.NotifyArenaAbilityFx("SLASH", slashCenter, pc.transform.forward);
                 DealDamageToOpponent(38, "FERAL DIVE LUNGE HIT (38 DMG)!", 0f);
                 StopFeralLunge(pc);
@@ -1851,8 +1939,10 @@ public class ArenaCombatController : MonoBehaviour
         Camera aimCam = GetCharacterAimCamera(pc);
         if (aimCam == null) return;
 
-        Vector3 shotStart = pc.transform.position + new Vector3(0f, 0.52f, 0f) + aimCam.transform.forward * 0.45f + aimCam.transform.right * 0.18f;
         HitscanAttackConfig config = isHeavyVolley ? grid.GetRoseHeavyVolleyConfig() : grid.GetRoseThornConfig();
+        Vector3 shotStart = isHeavyVolley
+            ? (aimCam.transform.position + aimCam.transform.forward * 0.62f - aimCam.transform.up * 0.18f)
+            : (pc.transform.position + new Vector3(0f, 0.52f, 0f) + aimCam.transform.forward * 0.45f + aimCam.transform.right * 0.18f);
 
         HitscanResult hitResult = HitscanRayUtility.PerformHitscan(
             aimCam,
@@ -1861,8 +1951,22 @@ public class ArenaCombatController : MonoBehaviour
             IsOpponentHitbox,
             c => c.GetComponent<PlayerController>() != null);
 
-        grid.NotifyArenaHitscanFired(hitResult);
-        grid.NotifyArenaAbilityFx("THORN", shotStart, hitResult.endPoint);
+        if (isHeavyVolley)
+        {
+            ArenaVfxFactory.SpawnRoseBigLaser(
+                arena3DRoot != null ? arena3DRoot.transform : null,
+                shotStart,
+                hitResult.endPoint,
+                hitResult.didHit || hitResult.hitOpponent,
+                hitResult.hitNormal);
+            grid.NotifyArenaHitscanFired(hitResult);
+            grid.NotifyArenaAbilityFx("ROSE_LASER", shotStart, hitResult.endPoint);
+        }
+        else
+        {
+            grid.NotifyArenaHitscanFired(hitResult);
+            grid.NotifyArenaAbilityFx("THORN", shotStart, hitResult.endPoint);
+        }
 
         if (hitResult.hitOpponent)
         {
@@ -1886,7 +1990,12 @@ public class ArenaCombatController : MonoBehaviour
         if (cam == null) return;
 
         Vector3 bashCenter = cam.transform.position + cam.transform.forward * 1.25f;
-        ArenaVfxFactory.SpawnDurianSpikeBurst(arena3DRoot != null ? arena3DRoot.transform : null, bashCenter, cam.transform.rotation);
+        ArenaVfxFactory.SpawnDurianSpikeBurst(
+            arena3DRoot != null ? arena3DRoot.transform : null,
+            bashCenter,
+            cam.transform.rotation,
+            followTarget: cam.transform,
+            localOffset: new Vector3(0f, 0f, 1.25f));
         grid.NotifyArenaAbilityFx("DURIAN_BASH", bashCenter, cam.transform.forward);
 
         if (CheckMeleeOrConeHitOpponent(pc, cam, 0.95f, 3.8f, 62f))
@@ -1907,6 +2016,7 @@ public class ArenaCombatController : MonoBehaviour
         arenaAbilityCooldownTimer = 1.15f;
         arenaPrimaryMaxCooldown = 1.15f;
         bambooCannonRecoilTimer = 0.22f;
+        bambooCannonLastShotWasMortar = false;
         Camera aimCam = GetCharacterAimCamera(pc);
         if (aimCam == null) return;
 
@@ -1919,7 +2029,7 @@ public class ArenaCombatController : MonoBehaviour
             c => c.GetComponent<PlayerController>() != null);
 
         grid.NotifyArenaHitscanFired(hitResult);
-        ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot != null ? arena3DRoot.transform : null, hitResult.endPoint, 2.2f);
+        ArenaVfxFactory.SpawnBambooProjectile(arena3DRoot != null ? arena3DRoot.transform : null, start, hitResult.endPoint, isMortar: false, blastScale: 2.2f);
         grid.NotifyArenaAbilityFx("BAMBOO_SLUG", start, hitResult.endPoint);
 
         if (hitResult.hitOpponent)
@@ -1940,6 +2050,7 @@ public class ArenaCombatController : MonoBehaviour
         arenaSecondaryCooldownTimer = grid.bambooMortarCooldown;
         arenaSecondaryMaxCooldown = grid.bambooMortarCooldown;
         bambooCannonRecoilTimer = 0.36f;
+        bambooCannonLastShotWasMortar = true;
         Camera aimCam = GetCharacterAimCamera(pc);
         if (aimCam == null) return;
 
@@ -1958,7 +2069,7 @@ public class ArenaCombatController : MonoBehaviour
             c => c.GetComponent<PlayerController>() != null);
 
         grid.NotifyArenaHitscanFired(hitResult);
-        ArenaVfxFactory.SpawnBambooExplosion(arena3DRoot != null ? arena3DRoot.transform : null, hitResult.endPoint, 4.6f);
+        ArenaVfxFactory.SpawnBambooProjectile(arena3DRoot != null ? arena3DRoot.transform : null, start, hitResult.endPoint, isMortar: true, blastScale: 4.6f);
         grid.NotifyArenaAbilityFx("BAMBOO_MORTAR", start, hitResult.endPoint);
 
         if (remoteArenaAvatar == null) return;
@@ -2015,7 +2126,12 @@ public class ArenaCombatController : MonoBehaviour
         if (cam == null) return;
 
         Vector3 slashCenter = cam.transform.position + cam.transform.forward * 1.15f;
-        ArenaVfxFactory.SpawnSlashEffect(arena3DRoot != null ? arena3DRoot.transform : null, slashCenter, cam.transform.rotation);
+        ArenaVfxFactory.SpawnSlashEffect(
+            arena3DRoot != null ? arena3DRoot.transform : null,
+            slashCenter,
+            cam.transform.rotation,
+            followTarget: cam.transform,
+            localOffset: new Vector3(0f, 0f, 1.15f));
         grid.NotifyArenaAbilityFx("SLASH", slashCenter, cam.transform.forward);
 
         if (CheckMeleeOrConeHitOpponent(pc, cam, 0.85f, 3.6f, 58f))

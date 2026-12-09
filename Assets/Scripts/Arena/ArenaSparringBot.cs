@@ -11,6 +11,11 @@ public class ArenaSparringBot
     private float actionTimer = 2.2f;
     private float strafePhase = 0f;
     private int bambooShotCounter = 0;
+    private bool bambooMortarCharging = false;
+    private float bambooMortarChargeTimer = 0f;
+    private int roseShotCounter = 0;
+    private bool roseLaserCharging = false;
+    private float roseLaserChargeTimer = 0f;
 
     public void Reset()
     {
@@ -18,6 +23,11 @@ public class ArenaSparringBot
         actionTimer = 2.2f;
         strafePhase = 0f;
         bambooShotCounter = 0;
+        bambooMortarCharging = false;
+        bambooMortarChargeTimer = 0f;
+        roseShotCounter = 0;
+        roseLaserCharging = false;
+        roseLaserChargeTimer = 0f;
     }
 
     public void UpdateBot(
@@ -41,6 +51,7 @@ public class ArenaSparringBot
         int bambooMortarSplashDamage,
         HitscanAttackConfig moonflowerSolarBoltHitscan,
         HitscanAttackConfig roseThornHitscan,
+        HitscanAttackConfig roseHeavyVolleyHitscan,
         HitscanAttackConfig hazmatAcidShotHitscan,
         HitscanAttackConfig hazmatSludgeBlastHitscan,
         HitscanAttackConfig bambooSlugHitscan,
@@ -80,7 +91,12 @@ public class ArenaSparringBot
             remoteAvatar.transform.position = nextPos;
         }
 
-        if (remoteImmobilizedTimer > 0f) return;
+        if (remoteImmobilizedTimer > 0f)
+        {
+            roseLaserCharging = false;
+            bambooMortarCharging = false;
+            return;
+        }
 
         strafePhase += Time.deltaTime * 1.6f;
         Vector3 toPlayer = pc.transform.position - remoteAvatar.transform.position;
@@ -91,13 +107,123 @@ public class ArenaSparringBot
             remoteAvatar.transform.rotation = Quaternion.Slerp(remoteAvatar.transform.rotation, lookRot, Time.deltaTime * 8f);
         }
 
-        if (remoteAbilityLockedTimer > 0f) return;
+        if (remoteAbilityLockedTimer > 0f)
+        {
+            roseLaserCharging = false;
+            bambooMortarCharging = false;
+            return;
+        }
+
+        if (localIsZombie && activePlant == PlantType.BambooCannon && bambooMortarCharging)
+        {
+            bambooMortarChargeTimer -= Time.deltaTime;
+            if (bambooMortarChargeTimer <= 0f)
+            {
+                bambooMortarCharging = false;
+                actionTimer = 3.1f;
+                BambooCannonUnitAnimator bambooAnim = remoteAvatar.GetComponentInChildren<BambooCannonUnitAnimator>(true);
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 bStart = bambooAnim != null
+                    ? bambooAnim.GetMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + forwardFallback * 0.9f);
+                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
+                var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
+                ArenaVfxFactory.SpawnBambooProjectile(arenaRoot, bStart, bBeamEnd, isMortar: true, blastScale: 4.4f);
+                dispatchVisuals(bambooMortarHitscan, bStart, bBeamEnd, bHasLos);
+
+                float impactDist = Vector3.Distance(bBeamEnd, pc.transform.position);
+                if (impactDist <= bambooMortarRadius)
+                {
+                    if (!localBucketParrying)
+                    {
+                        Vector3 pushDir = pc.transform.position - bBeamEnd;
+                        pushDir.y = 0f;
+                        pushDir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : toPlayer.normalized;
+                        pc.ApplyKnockback(pushDir * 8.5f, 5.5f);
+                    }
+                    applyDamageToLocal(bambooMortarSplashDamage, bHasLos ? 0.8f : 0f);
+                }
+            }
+            return;
+        }
+
+        if (localIsZombie && (activePlant == PlantType.Rose || activePlant == PlantType.Roze) && roseLaserCharging)
+        {
+            roseLaserChargeTimer -= Time.deltaTime;
+            if (roseLaserChargeTimer <= 0f)
+            {
+                roseLaserCharging = false;
+                actionTimer = 3.2f;
+                RoseUnitAnimator roseAnim = remoteAvatar.GetComponentInChildren<RoseUnitAnimator>(true);
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 start = roseAnim != null
+                    ? roseAnim.GetLaserMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.45f, 0f) + forwardFallback * 0.35f);
+                Vector3 target = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
+                var (hasLos, beamEnd) = raycastLos(start, target);
+                ArenaVfxFactory.SpawnRoseBigLaser(
+                    arenaRoot,
+                    start,
+                    beamEnd,
+                    hasLos && !localBunnySliding,
+                    (start - beamEnd).sqrMagnitude > 0.001f ? (start - beamEnd).normalized : Vector3.back);
+                dispatchVisuals(roseHeavyVolleyHitscan, start, beamEnd, hasLos && !localBunnySliding);
+                if (hasLos)
+                {
+                    if (localBunnySliding)
+                    {
+                        showDodgedLabel("💨 DODGED BIG LASER WITH BUNNY SLIDE! 💨");
+                    }
+                    else
+                    {
+                        applyDamageToLocal(45, 0f);
+                    }
+                }
+            }
+            return;
+        }
 
         actionTimer -= Time.deltaTime;
         if (actionTimer > 0f) return;
 
         if (localIsZombie)
         {
+            if (activePlant == PlantType.Rose || activePlant == PlantType.Roze)
+            {
+                roseShotCounter++;
+                RoseUnitAnimator roseAnim = remoteAvatar.GetComponentInChildren<RoseUnitAnimator>(true);
+                if (roseShotCounter % 3 == 0)
+                {
+                    roseLaserCharging = true;
+                    roseLaserChargeTimer = 0.42f;
+                    roseAnim?.TriggerLaserAttack(0f, false);
+                    return;
+                }
+
+                actionTimer = 2.3f;
+                roseAnim?.TriggerNormalAttack();
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 rightFallback = Vector3.Cross(Vector3.up, forwardFallback).normalized;
+                Vector3 rStart = roseAnim != null
+                    ? roseAnim.GetArmMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + rightFallback * 0.25f + forwardFallback * 0.35f);
+                Vector3 rTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
+                var (rHasLos, rBeamEnd) = raycastLos(rStart, rTarget);
+                dispatchVisuals(roseThornHitscan, rStart, rBeamEnd, rHasLos && !localBunnySliding);
+                if (rHasLos)
+                {
+                    if (localBunnySliding)
+                    {
+                        showDodgedLabel("💨 DODGED SHOT WITH BUNNY SLIDE! 💨");
+                    }
+                    else
+                    {
+                        applyDamageToLocal(25, 0f);
+                    }
+                }
+                return;
+            }
+
             float distToZombie = Vector3.Distance(pc.transform.position, remoteAvatar.transform.position);
             if (activePlant == PlantType.Moonflower && distToZombie <= moonflowerBurstRadius)
             {
@@ -121,43 +247,35 @@ public class ArenaSparringBot
             if (activePlant == PlantType.BambooCannon)
             {
                 bambooShotCounter++;
-                Vector3 bStart = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f);
-                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
-                var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
-
+                BambooCannonUnitAnimator bambooAnim = remoteAvatar.GetComponentInChildren<BambooCannonUnitAnimator>(true);
                 if (bambooShotCounter % 3 == 0)
                 {
-                    actionTimer = 3.1f;
-                    dispatchVisuals(bambooMortarHitscan, bStart, bBeamEnd, bHasLos);
-                    ArenaVfxFactory.SpawnBambooExplosion(arenaRoot, bBeamEnd, 4.4f);
-
-                    float impactDist = Vector3.Distance(bBeamEnd, pc.transform.position);
-                    if (impactDist <= bambooMortarRadius)
-                    {
-                        if (!localBucketParrying)
-                        {
-                            Vector3 pushDir = pc.transform.position - bBeamEnd;
-                            pushDir.y = 0f;
-                            pushDir = pushDir.sqrMagnitude > 0.01f ? pushDir.normalized : toPlayer.normalized;
-                            pc.ApplyKnockback(pushDir * 8.5f, 5.5f);
-                        }
-                        applyDamageToLocal(bambooMortarSplashDamage, bHasLos ? 0.8f : 0f);
-                    }
+                    bambooMortarCharging = true;
+                    bambooMortarChargeTimer = 0.42f;
+                    bambooAnim?.TriggerMortarAttack(0f);
+                    return;
                 }
-                else
+
+                actionTimer = 2.5f;
+                bambooAnim?.TriggerSlugAttack();
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 bStart = bambooAnim != null
+                    ? bambooAnim.GetMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f) + forwardFallback * 0.9f);
+                Vector3 bTarget = pc.transform.position + new Vector3(0f, localBunnySliding ? 0.45f : 0.1f, 0f);
+                var (bHasLos, bBeamEnd) = raycastLos(bStart, bTarget);
+                ArenaVfxFactory.SpawnBambooProjectile(arenaRoot, bStart, bBeamEnd, isMortar: false, blastScale: 2.2f);
+                dispatchVisuals(bambooSlugHitscan, bStart, bBeamEnd, bHasLos && !localBunnySliding);
+
+                if (bHasLos)
                 {
-                    actionTimer = 2.5f;
-                    dispatchVisuals(bambooSlugHitscan, bStart, bBeamEnd, bHasLos && !localBunnySliding);
-                    if (bHasLos)
+                    if (localBunnySliding)
                     {
-                        if (localBunnySliding)
-                        {
-                            showDodgedLabel("💨 DODGED CANNON WITH BUNNY SLIDE! 💨");
-                        }
-                        else
-                        {
-                            applyDamageToLocal(34, 0f);
-                        }
+                        showDodgedLabel("💨 DODGED CANNON WITH BUNNY SLIDE! 💨");
+                    }
+                    else
+                    {
+                        applyDamageToLocal(34, 0f);
                     }
                 }
                 return;

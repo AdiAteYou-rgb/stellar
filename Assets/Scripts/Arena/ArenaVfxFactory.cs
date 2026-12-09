@@ -19,6 +19,21 @@ public static class ArenaVfxFactory
 
     public static void SpawnBambooExplosion(Transform arenaRoot, Vector3 center, float endScale = 4.4f)
     {
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/FX/ArenaFX_BambooBlast");
+        if (prefab != null)
+        {
+            GameObject blastGo = Object.Instantiate(prefab);
+            blastGo.name = "BambooMortarBlastFX";
+            if (arenaRoot != null)
+            {
+                blastGo.transform.SetParent(arenaRoot, true);
+            }
+            blastGo.transform.position = center;
+            BambooExplosionFx fx = blastGo.AddComponent<BambooExplosionFx>();
+            fx.Initialize(endScale, duration: 0.44f);
+            return;
+        }
+
         SpawnExpandingBurstExplosion(
             arenaRoot,
             "BambooMortarBlastFX",
@@ -27,6 +42,31 @@ public static class ArenaVfxFactory
             new Color(1.0f, 0.48f, 0.12f),
             new Color(0.40f, 0.95f, 0.28f),
             endScale: endScale);
+    }
+
+    public static void SpawnBambooProjectile(Transform arenaRoot, Vector3 start, Vector3 end, bool isMortar, float blastScale = 0f)
+    {
+        string path = isMortar
+            ? "Prefabs/Arena3D/FX/ArenaFX_BambooMortarShell"
+            : "Prefabs/Arena3D/FX/ArenaFX_BambooSlug";
+        GameObject prefab = Resources.Load<GameObject>(path);
+        if (prefab != null)
+        {
+            GameObject projGo = Object.Instantiate(prefab);
+            projGo.name = isMortar ? "BambooMortarShellFX" : "BambooSlugFX";
+            if (arenaRoot != null)
+            {
+                projGo.transform.SetParent(arenaRoot, true);
+            }
+            BambooProjectileFx fx = projGo.AddComponent<BambooProjectileFx>();
+            fx.Initialize(start, end, isMortar, arenaRoot, blastScale);
+            return;
+        }
+
+        if (blastScale > 0f)
+        {
+            SpawnBambooExplosion(arenaRoot, end, blastScale);
+        }
     }
 
     public static void SpawnAcidExplosion(Transform arenaRoot, Vector3 center)
@@ -105,12 +145,36 @@ public static class ArenaVfxFactory
         anim.endScale = endScale;
     }
 
-    public static void SpawnDurianSpikeBurst(Transform arenaRoot, Vector3 center, Quaternion viewRot)
+    public static void SpawnRoseBigLaser(
+        Transform arenaRoot,
+        Vector3 start,
+        Vector3 end,
+        bool hasImpact = true,
+        Vector3 impactNormal = default)
     {
-        if (arenaRoot == null) return;
+        GameObject laserRoot = new GameObject("RoseBigLaserFX");
+        if (arenaRoot != null)
+        {
+            laserRoot.transform.SetParent(arenaRoot, true);
+        }
 
+        RoseBigLaserFx fx = laserRoot.AddComponent<RoseBigLaserFx>();
+        fx.Initialize(start, end, hasImpact, impactNormal);
+    }
+
+    public static void SpawnDurianSpikeBurst(
+        Transform arenaRoot,
+        Vector3 center,
+        Quaternion viewRot,
+        Transform followTarget = null,
+        Vector3? localOffset = null,
+        Quaternion? localRotationOffset = null)
+    {
         GameObject burstRoot = new GameObject("DurianSpikeBashFX");
-        burstRoot.transform.SetParent(arenaRoot, true);
+        if (arenaRoot != null)
+        {
+            burstRoot.transform.SetParent(arenaRoot, true);
+        }
         burstRoot.transform.SetPositionAndRotation(center, viewRot);
 
         Material shellMat = MaterialCache.GetColoredMaterial(new Color(0.68f, 0.56f, 0.16f));
@@ -153,15 +217,31 @@ public static class ArenaVfxFactory
             thorn.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? spikeGoldMat : spikeLimeMat;
         }
 
+        if (followTarget != null)
+        {
+            FollowTransformFx follower = burstRoot.AddComponent<FollowTransformFx>();
+            follower.Initialize(
+                followTarget,
+                localOffset ?? new Vector3(0f, 0f, 1.25f),
+                localRotationOffset ?? Quaternion.identity);
+        }
+
         Object.Destroy(burstRoot, 0.24f);
     }
 
-    public static void SpawnSlashEffect(Transform arenaRoot, Vector3 center, Quaternion viewRot)
+    public static void SpawnSlashEffect(
+        Transform arenaRoot,
+        Vector3 center,
+        Quaternion viewRot,
+        Transform followTarget = null,
+        Vector3? localOffset = null,
+        Quaternion? localRotationOffset = null)
     {
-        if (arenaRoot == null) return;
-
         GameObject slashRoot = new GameObject("ZombieSlashFX");
-        slashRoot.transform.SetParent(arenaRoot, true);
+        if (arenaRoot != null)
+        {
+            slashRoot.transform.SetParent(arenaRoot, true);
+        }
         slashRoot.transform.SetPositionAndRotation(center, viewRot);
 
         Material slashMat = MaterialCache.GetColoredMaterial(new Color(0.85f, 0.35f, 1.0f));
@@ -174,6 +254,15 @@ public static class ArenaVfxFactory
             claw.transform.localScale = new Vector3(0.08f, 0.95f, 0.08f);
             MaterialCache.DestroyCollider(claw);
             claw.GetComponent<Renderer>().sharedMaterial = slashMat;
+        }
+
+        if (followTarget != null)
+        {
+            FollowTransformFx follower = slashRoot.AddComponent<FollowTransformFx>();
+            follower.Initialize(
+                followTarget,
+                localOffset ?? new Vector3(0f, 0f, 1.15f),
+                localRotationOffset ?? Quaternion.identity);
         }
 
         Object.Destroy(slashRoot, 0.20f);

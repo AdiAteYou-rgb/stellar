@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -8,6 +9,8 @@ public static class ArenaEnvironmentBuilder
 {
     public static readonly Vector3 ArenaPlantSpawn = new Vector3(0f, 1.5f, -38.0f);
     public static readonly Vector3 ArenaZombieSpawn = new Vector3(0f, 1.5f, -14.0f);
+
+    private static readonly Dictionary<string, GameObject> s_ObstaclePrefabs = new Dictionary<string, GameObject>();
 
     public struct ArenaBuildResult
     {
@@ -322,31 +325,31 @@ public static class ArenaEnvironmentBuilder
             {
                 float w = 1.4f + (float)rng.NextDouble() * 1.1f;
                 float h = 2.4f + (float)rng.NextDouble() * 1.3f;
-                CreateRandomObstacleBlock(obsParent, $"Proc_Pillar_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(w, h, w), yaw, col);
+                CreateRandomObstacleBlock(obsParent, $"Proc_Pillar_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(w, h, w), yaw, col, rng);
             }
             else if (shapeKind == 1)
             {
                 float len = 3.0f + (float)rng.NextDouble() * 2.8f;
                 float h = 1.6f + (float)rng.NextDouble() * 1.0f;
-                CreateRandomObstacleBlock(obsParent, $"Proc_Wall_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(len, h, 0.95f), yaw, col);
+                CreateRandomObstacleBlock(obsParent, $"Proc_Wall_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(len, h, 0.95f), yaw, col, rng);
             }
             else if (shapeKind == 2)
             {
                 float len = 2.4f + (float)rng.NextDouble() * 2.0f;
                 float h = 0.95f + (float)rng.NextDouble() * 0.45f;
-                CreateRandomObstacleBlock(obsParent, $"Proc_Barrier_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(len, h, 1.3f), yaw, col);
+                CreateRandomObstacleBlock(obsParent, $"Proc_Barrier_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(len, h, 1.3f), yaw, col, rng);
             }
             else if (shapeKind == 3)
             {
                 float s = 1.6f + (float)rng.NextDouble() * 1.2f;
                 float h = 1.2f + (float)rng.NextDouble() * 0.9f;
-                CreateRandomObstacleBlock(obsParent, $"Proc_Crate_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(s, h, s), yaw, col);
+                CreateRandomObstacleBlock(obsParent, $"Proc_Crate_{i}", new Vector3(rx, h * 0.5f, rz), new Vector3(s, h, s), yaw, col, rng);
             }
             else
             {
                 float s = 1.8f + (float)rng.NextDouble() * 0.8f;
-                CreateRandomObstacleBlock(obsParent, $"Proc_StackBase_{i}", new Vector3(rx, 0.65f, rz), new Vector3(s, 1.3f, s), yaw, crateColor);
-                CreateRandomObstacleBlock(obsParent, $"Proc_StackTop_{i}", new Vector3(rx + 0.15f, 1.75f, rz - 0.1f), new Vector3(s * 0.72f, 0.9f, s * 0.72f), yaw + 28f, accentColor);
+                CreateRandomObstacleBlock(obsParent, $"Proc_StackBase_{i}", new Vector3(rx, 0.65f, rz), new Vector3(s, 1.3f, s), yaw, crateColor, rng);
+                CreateRandomObstacleBlock(obsParent, $"Proc_StackTop_{i}", new Vector3(rx + 0.15f, 1.75f, rz - 0.1f), new Vector3(s * 0.72f, 0.9f, s * 0.72f), yaw + 28f, accentColor, rng);
             }
         }
 
@@ -361,11 +364,12 @@ public static class ArenaEnvironmentBuilder
         if (!IsArenaPositionSafeFromSpawns(p.x, p.z, 4.2f)) return;
 
         float yaw = (float)rng.NextDouble() * 360f;
-        CreateRandomObstacleBlock(parent, prefix + "_Main", new Vector3(p.x, 0.85f, p.z), new Vector3(2.4f, 1.7f, 2.4f), yaw, primaryCol);
-        CreateRandomObstacleBlock(parent, prefix + "_Side", new Vector3(p.x + 1.6f, 0.55f, p.z + 0.6f), new Vector3(1.4f, 1.1f, 1.5f), yaw + 22f, secondaryCol);
-        if (rng.NextDouble() > 0.35)
+        bool spawnTop = rng.NextDouble() > 0.35;
+        CreateRandomObstacleBlock(parent, prefix + (spawnTop ? "_StackBase" : "_Base"), new Vector3(p.x, 0.85f, p.z), new Vector3(2.4f, 1.7f, 2.4f), yaw, primaryCol, rng);
+        CreateRandomObstacleBlock(parent, prefix + "_Side", new Vector3(p.x + 1.6f, 0.55f, p.z + 0.6f), new Vector3(1.4f, 1.1f, 1.5f), yaw + 22f, secondaryCol, rng);
+        if (spawnTop)
         {
-            CreateRandomObstacleBlock(parent, prefix + "_Top", new Vector3(p.x - 0.2f, 2.15f, p.z + 0.1f), new Vector3(1.3f, 0.9f, 1.3f), yaw - 30f, secondaryCol);
+            CreateRandomObstacleBlock(parent, prefix + "_Top", new Vector3(p.x - 0.2f, 2.15f, p.z + 0.1f), new Vector3(1.3f, 0.9f, 1.3f), yaw - 30f, secondaryCol, rng);
         }
     }
 
@@ -378,7 +382,7 @@ public static class ArenaEnvironmentBuilder
         Vector3 finalPos = new Vector3(localPos.x + jx, localPos.y, localPos.z + jz);
         if (!IsArenaPositionSafeFromSpawns(finalPos.x, finalPos.z, 4.0f)) return;
 
-        CreateRandomObstacleBlock(parent, name, finalPos, scale, baseYaw + jYaw, color);
+        CreateRandomObstacleBlock(parent, name, finalPos, scale, baseYaw + jYaw, color, rng);
     }
 
     private static bool IsArenaPositionSafeFromSpawns(float localX, float localZ, float minClearance)
@@ -390,8 +394,40 @@ public static class ArenaEnvironmentBuilder
         return true;
     }
 
-    private static void CreateRandomObstacleBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, float yawDegrees, Color color)
+    private static void CreateRandomObstacleBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, float yawDegrees, Color color, System.Random rng)
     {
+        string key = ChooseObstacleKey(name, scale.x, scale.y, scale.z, rng);
+        GameObject prefab = GetObstaclePrefab(key);
+        if (prefab != null)
+        {
+            float finalX = scale.x;
+            float finalZ = scale.z;
+            float finalYaw = yawDegrees;
+
+            bool isLongModel = key == "FallenLog" || key == "StoneWall" || key == "HedgeWall";
+            if (isLongModel && finalZ > finalX)
+            {
+                finalYaw += 90f;
+                float tmp = finalX;
+                finalX = finalZ;
+                finalZ = tmp;
+            }
+            else if (key == "Tree")
+            {
+                float naturalXZ = Mathf.Clamp(Mathf.Min(finalX, finalZ), 1.4f, 2.5f);
+                finalX = naturalXZ;
+                finalZ = naturalXZ;
+            }
+
+            GameObject obs = Object.Instantiate(prefab, parent, false);
+            obs.name = name;
+            float bottomY = localPos.y - (scale.y * 0.5f);
+            obs.transform.localPosition = new Vector3(localPos.x, bottomY, localPos.z);
+            obs.transform.localRotation = Quaternion.Euler(0f, finalYaw, 0f);
+            obs.transform.localScale = new Vector3(finalX, scale.y, finalZ);
+            return;
+        }
+
         GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
         block.name = name;
         block.transform.SetParent(parent, false);
@@ -399,6 +435,54 @@ public static class ArenaEnvironmentBuilder
         block.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
         block.transform.localScale = scale;
         block.GetComponent<Renderer>().sharedMaterial = MaterialCache.GetColoredMaterial(color);
+    }
+
+    private static string ChooseObstacleKey(string name, float sx, float sy, float sz, System.Random rng)
+    {
+        float minHoriz = Mathf.Max(0.01f, Mathf.Min(sx, sz));
+        float maxHoriz = Mathf.Max(sx, sz);
+        float aspect = maxHoriz / minHoriz;
+        double roll = rng != null ? rng.NextDouble() : 0.0;
+
+        if (name.Contains("StackTop") || name.EndsWith("_Top") || name.Contains("StackBase"))
+        {
+            return "Crate";
+        }
+        if (name.Contains("Crate"))
+        {
+            return roll < 0.70 ? "Crate" : "Rock";
+        }
+        if (aspect <= 1.65f && sy >= 2.0f)
+        {
+            return roll < 0.55 ? "Tree" : "StonePillar";
+        }
+        if (aspect <= 1.65f)
+        {
+            if (roll < 0.45) return "Rock";
+            if (roll < 0.75) return "Bush";
+            return "Crate";
+        }
+        if (sy <= 1.65f)
+        {
+            return roll < 0.55 ? "FallenLog" : "StoneWall";
+        }
+        return roll < 0.50 ? "HedgeWall" : "StoneWall";
+    }
+
+    private static GameObject GetObstaclePrefab(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        if (s_ObstaclePrefabs.TryGetValue(key, out GameObject cached) && cached != null)
+        {
+            return cached;
+        }
+
+        GameObject loaded = Resources.Load<GameObject>($"Prefabs/Arena3D/Obstacles/ArenaObstacle_{key}");
+        if (loaded != null)
+        {
+            s_ObstaclePrefabs[key] = loaded;
+        }
+        return loaded;
     }
 
     private static void CreateArenaBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, Color color)

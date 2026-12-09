@@ -46,10 +46,15 @@ public class ArenaHudRenderer
         public float feralLungeDuration;
         public bool arenaResolving;
         public bool arenaZombieWon;
+        public float lowHpSeverity;
+        public float lowHpHeartbeatPulse;
+        public float localDamageFlash;
         public PlayerController playerController;
         public GameConfigSO gameConfig;
     }
 
+    private static Texture2D s_CornerVignetteTex;
+    private static Texture2D s_DeepVignetteTex;
     private static GUIStyle s_ArenaHudStyle;
     private static GUIStyle s_HitStyle;
     private static GUIStyle s_StunStyle;
@@ -62,12 +67,15 @@ public class ArenaHudRenderer
     public void Draw(in ArenaHudState state)
     {
         EnsureStyles();
+        EnsureVignetteTextures();
 
         Color prevBg = GUI.backgroundColor;
         float sw = Screen.width;
         float sh = Screen.height;
         float cx = sw * 0.5f;
         float cy = sh * 0.5f;
+
+        DrawLowHealthVignette(sw, sh, state);
 
         string zombieDisplayName = GetZombieDisplayName(state.activeZombie);
         string plantDisplayName = GetPlantDisplayName(state.activePlant);
@@ -82,6 +90,12 @@ public class ArenaHudRenderer
             s_ArenaHudStyle);
 
         Color myBarCol = state.isZombie ? new Color(0.78f, 0.32f, 0.96f) : new Color(0.25f, 0.90f, 0.38f);
+        float localHpPct = Mathf.Clamp01((float)state.localHP / Mathf.Max(1, state.localMaxHP));
+        if (localHpPct <= 0.30f && !state.arenaResolving)
+        {
+            myBarCol = Color.Lerp(myBarCol, new Color(1.0f, 0.18f, 0.18f), 0.65f + 0.35f * Mathf.Clamp01(state.lowHpHeartbeatPulse));
+        }
+
         Color oppBarCol = state.isZombie ? new Color(0.25f, 0.90f, 0.38f) : new Color(0.78f, 0.32f, 0.96f);
         if (state.remoteHitFlashTimer > 0f)
         {
@@ -351,6 +365,96 @@ public class ArenaHudRenderer
 
         GUI.color = prevColor;
         GUI.Label(bgRect, text, s_ChargeBarTextStyle);
+    }
+
+    private static void DrawLowHealthVignette(float sw, float sh, in ArenaHudState state)
+    {
+        float severity = Mathf.Clamp01(state.lowHpSeverity);
+        float pulse = Mathf.Clamp01(state.lowHpHeartbeatPulse);
+        float damageFlash = Mathf.Clamp01(state.localDamageFlash);
+        if (severity <= 0.002f && damageFlash <= 0.002f) return;
+
+        Color prevColor = GUI.color;
+        Rect fullScreen = new Rect(0f, 0f, sw, sh);
+
+        // Layer 1: Corner & outer border red (plus brief arterial flash on damage)
+        float cornerAlpha = Mathf.Clamp01(Mathf.Pow(severity, 0.75f) * 0.85f + pulse * severity * 0.18f + damageFlash * 0.60f);
+        if (cornerAlpha > 0.003f)
+        {
+            Color layer1Col = Color.Lerp(
+                new Color(0.75f, 0.04f, 0.06f),
+                new Color(0.95f, 0.08f, 0.10f),
+                Mathf.Clamp01(pulse * 0.70f + damageFlash));
+            layer1Col.a = cornerAlpha;
+            GUI.color = layer1Col;
+            GUI.DrawTexture(fullScreen, s_CornerVignetteTex);
+        }
+
+        // Layer 2: Deeper encroaching screen red as HP% drops toward critical levels
+        float deepAlpha = Mathf.Clamp01(Mathf.Pow(severity, 1.45f) * 0.78f + pulse * Mathf.Pow(severity, 1.20f) * 0.22f + damageFlash * 0.25f);
+        if (deepAlpha > 0.005f)
+        {
+            GUI.color = new Color(0.68f, 0.02f, 0.05f, deepAlpha);
+            GUI.DrawTexture(fullScreen, s_DeepVignetteTex);
+        }
+
+        GUI.color = prevColor;
+    }
+
+    private static void EnsureVignetteTextures()
+    {
+        if (s_CornerVignetteTex != null && s_DeepVignetteTex != null) return;
+
+        const int size = 256;
+        if (s_CornerVignetteTex == null)
+        {
+            s_CornerVignetteTex = BuildVignetteTexture("LowHpCornerVignette", size, innerEdge: 0.62f, outerEdge: 1.38f, cornerPower: 2.30f, organicMod: 0f);
+        }
+        if (s_DeepVignetteTex == null)
+        {
+            s_DeepVignetteTex = BuildVignetteTexture("LowHpDeepVignette", size, innerEdge: 0.30f, outerEdge: 1.18f, cornerPower: 2.05f, organicMod: 0.06f);
+        }
+    }
+
+    private static Texture2D BuildVignetteTexture(string texName, int size, float innerEdge, float outerEdge, float cornerPower, float organicMod)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+        {
+            name = texName,
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        Color[] pixels = new Color[size * size];
+        float invMax = 1f / (size - 1);
+
+        for (int y = 0; y < size; y++)
+        {
+            float ny = (y * invMax) * 2f - 1f;
+            float ay = Mathf.Pow(Mathf.Abs(ny), cornerPower);
+
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x * invMax) * 2f - 1f;
+                float ax = Mathf.Pow(Mathf.Abs(nx), cornerPower);
+                float dist = Mathf.Sqrt(ax + ay);
+
+                if (organicMod > 0f && dist > 0.001f)
+                {
+                    float ang = Mathf.Atan2(ny, nx);
+                    dist *= 1f + organicMod * (Mathf.Sin(ang * 7f) * 0.6f + Mathf.Cos(ang * 13f) * 0.4f);
+                }
+
+                float t = Mathf.Clamp01((dist - innerEdge) / Mathf.Max(0.01f, outerEdge - innerEdge));
+                float alpha = t * t * (3f - 2f * t);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+
+        tex.SetPixels(pixels);
+        tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+        return tex;
     }
 
     private static void EnsureStyles()

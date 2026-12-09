@@ -427,6 +427,25 @@ public static class ArenaModelFactory
 
     public static GameObject CreateLocalBambooCannonPovVisual(Transform parent)
     {
+        GameObject prefab = Resources.Load<GameObject>("Prefabs/Arena3D/Arena3D_BambooCannon_POV");
+        if (prefab != null)
+        {
+            GameObject instance = Object.Instantiate(prefab);
+            instance.name = "LocalBambooCannonPOV";
+            if (parent != null)
+            {
+                instance.transform.SetParent(parent, true);
+            }
+            foreach (Renderer r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.IndexOf("MuzzleFlash", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    r.enabled = false;
+                }
+            }
+            return instance;
+        }
+
         GameObject root = new GameObject("LocalBambooCannonPOV");
         root.transform.SetParent(parent, true);
 
