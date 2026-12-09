@@ -422,7 +422,38 @@ public static class ArenaModelFactory
         CreatePart(PrimitiveType.Cylinder, "Muzzle", root.transform, new Vector3(0f, 0.01f, 0.47f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.095f, 0.03f, 0.095f), acidCoreMat);
         CreatePart(PrimitiveType.Sphere, "Glove", root.transform, new Vector3(0f, -0.09f, -0.06f), Quaternion.identity, new Vector3(0.12f, 0.12f, 0.14f), darkMetalMat);
 
+        // Strong-attack Bio-Disruptor charge aura around the POV barrel & muzzle (hidden by default)
+        Material auraCoreMat = CreateAdditivePovAuraMaterial(new Color(0.32f, 1.0f, 0.34f, 0.46f), 3100);
+        Material auraRingMat = CreateAdditivePovAuraMaterial(new Color(0.68f, 1.0f, 0.24f, 0.72f), 3105);
+
+        GameObject auraCore = CreatePart(PrimitiveType.Sphere, "HZ_PovAuraCore", root.transform, new Vector3(0f, 0.01f, 0.45f), Quaternion.identity, Vector3.one * 0.24f, auraCoreMat);
+        GameObject auraRing1 = CreatePart(PrimitiveType.Cylinder, "HZ_PovAuraRing1", root.transform, new Vector3(0f, 0.01f, 0.38f), Quaternion.Euler(26f, 22f, 0f), new Vector3(0.28f, 0.016f, 0.28f), auraRingMat);
+        GameObject auraRing2 = CreatePart(PrimitiveType.Cylinder, "HZ_PovAuraRing2", root.transform, new Vector3(0f, 0.01f, 0.42f), Quaternion.Euler(-28f, -24f, 18f), new Vector3(0.34f, 0.014f, 0.34f), auraRingMat);
+        auraCore.SetActive(false);
+        auraRing1.SetActive(false);
+        auraRing2.SetActive(false);
+
         return root;
+    }
+
+    private static Material CreateAdditivePovAuraMaterial(Color rgba, int renderQueue)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+        Material mat = MaterialCache.GetColoredMaterial(rgba);
+        if (sh != null && sh.name.Contains("Unlit"))
+        {
+            mat = new Material(sh);
+            mat.color = rgba;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", rgba);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = renderQueue;
+        }
+        return mat;
     }
 
     public static GameObject CreateLocalZombieHandsPovVisual(Transform parent, ZombieType zType)

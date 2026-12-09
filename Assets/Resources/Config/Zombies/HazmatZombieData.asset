@@ -32,7 +32,7 @@ MonoBehaviour:
     Cancel + 2s Lock'
   secondaryAbilityDamage: 0
   secondaryAbilityCooldown: 5
-  arenaAbilityHint: "[L-Click] Corrosive Acid (20+4% Max HP)  \u2022  [R-Click / E / Q] Bio-Disruptor (0 DMG, Cancels Roll/Charge/Mobility + 2s Lock + Hop)"
+  arenaAbilityHint: "[L-Click] Arcing Acid Splat (20+4% Max HP)  \u2022  [R-Click / E / Q] Bio-Disruptor (0 DMG, Cancels Roll/Charge/Mobility + 2s Lock + Hop)"
   zombieType: 3
   moveSpeed2D: 0.5
   bobFrequency2D: 4.8

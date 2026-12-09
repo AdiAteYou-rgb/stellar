@@ -7,8 +7,8 @@ using UnityEngine;
 /// </summary>
 public static class ArenaEnvironmentBuilder
 {
-    public static readonly Vector3 ArenaPlantSpawn = new Vector3(0f, 1.5f, -38.0f);
-    public static readonly Vector3 ArenaZombieSpawn = new Vector3(0f, 1.5f, -14.0f);
+    public static readonly Vector3 ArenaPlantSpawn = new Vector3(0f, 1.05f, -38.0f);
+    public static readonly Vector3 ArenaZombieSpawn = new Vector3(0f, 1.05f, -14.0f);
 
     private static readonly Dictionary<string, GameObject> s_ObstaclePrefabs = new Dictionary<string, GameObject>();
 
@@ -22,6 +22,11 @@ public static class ArenaEnvironmentBuilder
         public SphereCollider remoteHeadHitbox;
         public Transform remoteZombieVisualRoot;
         public Transform remotePlantVisualRoot;
+        public Vector3 remoteVisualBaseLocalPos;
+        public float standingBodyHeight;
+        public float standingBodyCenterY;
+        public float standingHeadCenterY;
+        public float standingHeadRadius;
         public GameObject remoteParryShieldObj;
         public Transform remoteHpBarFill;
         public Renderer remoteHpBarFillRenderer;
@@ -67,14 +72,11 @@ public static class ArenaEnvironmentBuilder
 
         bool isHeavyPlant = !localIsPlant && (plantType == PlantType.Durian || plantType == PlantType.BambooCannon);
         CapsuleCollider bodyHitbox = avatar.AddComponent<CapsuleCollider>();
-        bodyHitbox.height = 2.0f;
         bodyHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.78f : 0.72f) : 0.58f;
-        bodyHitbox.center = Vector3.zero;
         result.remoteBodyHitbox = bodyHitbox;
 
         SphereCollider headHitbox = avatar.AddComponent<SphereCollider>();
-        headHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.72f : 0.62f) : 0.52f;
-        headHitbox.center = new Vector3(0f, 0.35f, 0f);
+        headHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.72f : 0.62f) : 0.48f;
         result.remoteHeadHitbox = headHitbox;
 
         Rigidbody rb = avatar.AddComponent<Rigidbody>();
@@ -102,9 +104,26 @@ public static class ArenaEnvironmentBuilder
         visual.transform.localRotation = Quaternion.identity;
         visual.transform.localScale = Vector3.one;
 
+        ComputeVisualLocalBounds(avatar.transform, visual.transform, out float localMinY, out float localMaxY);
+        Vector3 snappedLocalPos = new Vector3(0f, -1.0f - localMinY, 0f);
+        visual.transform.localPosition = snappedLocalPos;
+        result.remoteVisualBaseLocalPos = snappedLocalPos;
+
+        float visualHeight = Mathf.Clamp(localMaxY - localMinY, 1.65f, 2.75f);
+        bodyHitbox.height = visualHeight;
+        bodyHitbox.center = new Vector3(0f, -1.0f + visualHeight * 0.5f, 0f);
+        headHitbox.center = new Vector3(0f, -1.0f + visualHeight - headHitbox.radius * 0.78f, 0f);
+
+        result.standingBodyHeight = bodyHitbox.height;
+        result.standingBodyCenterY = bodyHitbox.center.y;
+        result.standingHeadCenterY = headHitbox.center.y;
+        result.standingHeadRadius = headHitbox.radius;
+
+        float hpBarY = -1.0f + visualHeight + 0.32f;
         CreateRemoteWorldHPBar(
             avatar.transform,
             localIsPlant,
+            hpBarY,
             out result.remoteHpBarFill,
             out result.remoteHpBarFillRenderer,
             out result.remoteHpBarBaseColor);
@@ -495,16 +514,70 @@ public static class ArenaEnvironmentBuilder
         block.GetComponent<Renderer>().sharedMaterial = MaterialCache.GetColoredMaterial(color);
     }
 
+    private static bool ComputeVisualLocalBounds(Transform avatarRoot, Transform visualRoot, out float minY, out float maxY)
+    {
+        minY = float.MaxValue;
+        maxY = float.MinValue;
+        bool found = false;
+
+        Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (r is ParticleSystemRenderer) continue;
+
+            string objName = r.gameObject.name;
+            if (objName.IndexOf("ParryShield", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                objName.IndexOf("MuzzleFlash", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                objName.IndexOf("GunAura", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                objName.IndexOf("Wind", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                objName.IndexOf("HPBar", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                objName.IndexOf("Shadow", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                continue;
+            }
+
+            Bounds b = r.bounds;
+            if (b.size.sqrMagnitude < 0.00001f) continue;
+
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 corner = new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z);
+                        float localY = avatarRoot.InverseTransformPoint(corner).y;
+                        if (localY < minY) minY = localY;
+                        if (localY > maxY) maxY = localY;
+                        found = true;
+                    }
+                }
+            }
+        }
+
+        if (!found)
+        {
+            minY = -0.95f;
+            maxY = 1.05f;
+        }
+        return found;
+    }
+
     private static void CreateRemoteWorldHPBar(
         Transform parent,
         bool opponentIsZombie,
+        float localY,
         out Transform hpBarFill,
         out Renderer hpBarFillRenderer,
         out Color hpBarBaseColor)
     {
         GameObject hpRoot = new GameObject("WorldHPBar");
         hpRoot.transform.SetParent(parent, false);
-        hpRoot.transform.localPosition = new Vector3(0f, 1.38f, 0f);
+        hpRoot.transform.localPosition = new Vector3(0f, localY, 0f);
         hpRoot.AddComponent<FaceCameraBillboard>();
 
         GameObject bgQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);

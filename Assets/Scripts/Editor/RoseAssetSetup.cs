@@ -297,10 +297,15 @@ public static class RoseAssetSetup
         {
             RoseUnitAnimator roseAnim = root.AddComponent<RoseUnitAnimator>();
 
+            GameObject offsetPivot = new GameObject("ModelOffsetPivot");
+            offsetPivot.transform.SetParent(root.transform, false);
+            offsetPivot.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            offsetPivot.transform.localRotation = Quaternion.identity;
+
             GameObject modelObj = (GameObject)PrefabUtility.InstantiatePrefab(fbxPrefab);
             modelObj.name = "RoseModel";
-            modelObj.transform.SetParent(root.transform, false);
-            modelObj.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            modelObj.transform.SetParent(offsetPivot.transform, false);
+            modelObj.transform.localPosition = Vector3.zero;
             // Preserve the FBX importer's axis-conversion rotation (-90 deg X from Blender Z-up)
             Quaternion baseRot = modelObj.transform.localRotation;
             modelObj.transform.localScale = Vector3.one;
@@ -339,7 +344,8 @@ public static class RoseAssetSetup
             bool rotated180 = false;
             if (!float.IsNaN(eyeZ) && !float.IsNaN(calyxZ) && eyeZ < calyxZ)
             {
-                modelObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * baseRot;
+                offsetPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelObj.transform.localRotation = baseRot;
                 rotated180 = true;
                 eyeZ = GetPartCenterZ(modelObj, "RS_Eye_L");
                 calyxZ = GetPartCenterZ(modelObj, "RS_BackCalyx");

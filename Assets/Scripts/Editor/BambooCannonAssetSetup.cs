@@ -263,10 +263,15 @@ public static class BambooCannonAssetSetup
         {
             BambooCannonUnitAnimator bcAnim = root.AddComponent<BambooCannonUnitAnimator>();
 
+            GameObject offsetPivot = new GameObject("ModelOffsetPivot");
+            offsetPivot.transform.SetParent(root.transform, false);
+            offsetPivot.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            offsetPivot.transform.localRotation = Quaternion.identity;
+
             GameObject modelObj = (GameObject)PrefabUtility.InstantiatePrefab(titanFbxPrefab);
             modelObj.name = "BambooCannonModel";
-            modelObj.transform.SetParent(root.transform, false);
-            modelObj.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            modelObj.transform.SetParent(offsetPivot.transform, false);
+            modelObj.transform.localPosition = Vector3.zero;
             Quaternion baseRot = modelObj.transform.localRotation;
             modelObj.transform.localScale = Vector3.one;
 
@@ -278,7 +283,8 @@ public static class BambooCannonAssetSetup
             bool rotated180 = false;
             if (!float.IsNaN(muzzleZ) && !float.IsNaN(rearZ) && muzzleZ < rearZ)
             {
-                modelObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * baseRot;
+                offsetPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelObj.transform.localRotation = baseRot;
                 rotated180 = true;
                 muzzleZ = GetPartCenterZ(modelObj, "BC_MuzzleFlash");
                 rearZ = GetPartCenterZ(modelObj, "BC_Roots");

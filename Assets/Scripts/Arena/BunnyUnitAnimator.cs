@@ -10,6 +10,7 @@ public class BunnyUnitAnimator : MonoBehaviour
     private static readonly int IsWalkingHash = Animator.StringToHash("IsWalking");
     private static readonly int IsSlidingHash = Animator.StringToHash("IsSliding");
     private static readonly int WalkStateHash = Animator.StringToHash("WalkShuffle");
+    private static readonly int SlideEntryStateHash = Animator.StringToHash("BunnySlideEntry");
     private static readonly int SlideStateHash = Animator.StringToHash("BunnySlide");
     private static readonly int SlashRHash = Animator.StringToHash("AttackSlashR");
     private static readonly int SlashLHash = Animator.StringToHash("AttackSlashL");
@@ -61,7 +62,8 @@ public class BunnyUnitAnimator : MonoBehaviour
             if (active)
             {
                 targetAnimator.speed = 1f;
-                targetAnimator.CrossFadeInFixedTime(SlideStateHash, 0.06f, 0, 0f);
+                int targetHash = targetAnimator.HasState(0, SlideEntryStateHash) ? SlideEntryStateHash : SlideStateHash;
+                targetAnimator.CrossFadeInFixedTime(targetHash, 0.05f, 0, 0f);
             }
         }
     }

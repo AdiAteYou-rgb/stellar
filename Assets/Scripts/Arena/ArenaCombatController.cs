@@ -55,6 +55,10 @@ public class ArenaCombatController : MonoBehaviour
     private SphereCollider remoteHeadHitbox;
     private Transform remoteZombieVisualRoot;
     private Transform remotePlantVisualRoot;
+    private Vector3 remoteVisualBaseLocalPos = Vector3.zero;
+    private float remoteStandingBodyHeight = 2.0f;
+    private float remoteStandingBodyCenterY = 0f;
+    private float remoteStandingHeadCenterY = 0.55f;
     private GameObject remoteParryShieldObj;
     private bool remoteIsBunnySliding = false;
     private bool remoteIsBucketParrying = false;
@@ -116,6 +120,8 @@ public class ArenaCombatController : MonoBehaviour
     private float zombieSlashComboResetTimer = 0f;
 
     private float hazmatGunRecoilTimer = 0f;
+    private bool isChargingHazmatBioLocal = false;
+    private float hazmatBioChargeTimer = 0f;
     private GameObject localHazmatPovVisual;
     private float bambooCannonRecoilTimer = 0f;
     private bool bambooCannonLastShotWasMortar = false;
@@ -507,6 +513,8 @@ public class ArenaCombatController : MonoBehaviour
                 : ((isZombie && activeZombie == ZombieType.Hazmat) ? grid.hazmatSludgeCooldown : 5.0f));
 
         hazmatGunRecoilTimer = 0f;
+        isChargingHazmatBioLocal = false;
+        hazmatBioChargeTimer = 0f;
         localHazmatPovVisual = null;
         bambooCannonRecoilTimer = 0f;
         bambooCannonLastShotWasMortar = false;
@@ -701,6 +709,8 @@ public class ArenaCombatController : MonoBehaviour
             Destroy(localHazmatPovVisual);
             localHazmatPovVisual = null;
         }
+        isChargingHazmatBioLocal = false;
+        hazmatBioChargeTimer = 0f;
         if (localBambooCannonPovVisual != null)
         {
             Destroy(localBambooCannonPovVisual);
@@ -782,6 +792,10 @@ public class ArenaCombatController : MonoBehaviour
         remoteHeadHitbox = null;
         remoteZombieVisualRoot = null;
         remotePlantVisualRoot = null;
+        remoteVisualBaseLocalPos = Vector3.zero;
+        remoteStandingBodyHeight = 2.0f;
+        remoteStandingBodyCenterY = 0f;
+        remoteStandingHeadCenterY = 0.55f;
         remoteIsDurianRolling = false;
         remoteDurianRollAngle = 0f;
         remoteParryShieldObj = null;
@@ -820,6 +834,10 @@ public class ArenaCombatController : MonoBehaviour
         remoteHeadHitbox = built.remoteHeadHitbox;
         remoteZombieVisualRoot = built.remoteZombieVisualRoot;
         remotePlantVisualRoot = built.remotePlantVisualRoot;
+        remoteVisualBaseLocalPos = built.remoteVisualBaseLocalPos;
+        remoteStandingBodyHeight = built.standingBodyHeight > 0.1f ? built.standingBodyHeight : 2.0f;
+        remoteStandingBodyCenterY = built.standingBodyCenterY;
+        remoteStandingHeadCenterY = built.standingHeadCenterY;
         remoteParryShieldObj = built.remoteParryShieldObj;
         remoteHpBarFill = built.remoteHpBarFill;
         remoteHpBarFillRenderer = built.remoteHpBarFillRenderer;
@@ -897,9 +915,9 @@ public class ArenaCombatController : MonoBehaviour
         {
             if (remoteIsBunnySliding)
             {
-                remoteBodyHitbox.height = 0.95f;
-                remoteBodyHitbox.center = new Vector3(0f, -0.52f, 0f);
-                remoteHeadHitbox.center = new Vector3(0f, -0.22f, 0.22f);
+                remoteBodyHitbox.height = 1.05f;
+                remoteBodyHitbox.center = new Vector3(0f, -0.475f, 0f);
+                remoteHeadHitbox.center = new Vector3(0f, -0.15f, 0.22f);
             }
             else if (remoteIsFeralLunging)
             {
@@ -909,9 +927,9 @@ public class ArenaCombatController : MonoBehaviour
             }
             else
             {
-                remoteBodyHitbox.height = 2.0f;
-                remoteBodyHitbox.center = Vector3.zero;
-                remoteHeadHitbox.center = new Vector3(0f, 0.35f, 0f);
+                remoteBodyHitbox.height = remoteStandingBodyHeight;
+                remoteBodyHitbox.center = new Vector3(0f, remoteStandingBodyCenterY, 0f);
+                remoteHeadHitbox.center = new Vector3(0f, remoteStandingHeadCenterY, 0f);
             }
         }
 
@@ -926,26 +944,26 @@ public class ArenaCombatController : MonoBehaviour
             if (nzAnim != null)
             {
                 nzAnim.SetFeralLunging(remoteIsFeralLunging);
-                remoteZombieVisualRoot.localPosition = Vector3.zero;
+                remoteZombieVisualRoot.localPosition = remoteVisualBaseLocalPos;
                 remoteZombieVisualRoot.localRotation = Quaternion.identity;
             }
             else if (bhAnim != null)
             {
                 bhAnim.SetBlocking(remoteIsBucketParrying);
-                remoteZombieVisualRoot.localPosition = Vector3.zero;
+                remoteZombieVisualRoot.localPosition = remoteVisualBaseLocalPos;
                 remoteZombieVisualRoot.localRotation = Quaternion.identity;
             }
             else if (bzAnim != null)
             {
                 bzAnim.SetSliding(remoteIsBunnySliding);
-                remoteZombieVisualRoot.localPosition = Vector3.zero;
+                remoteZombieVisualRoot.localPosition = remoteVisualBaseLocalPos;
                 remoteZombieVisualRoot.localRotation = Quaternion.identity;
             }
             else
             {
-                Vector3 targetLocalPos = remoteIsBunnySliding
+                Vector3 targetLocalPos = remoteVisualBaseLocalPos + (remoteIsBunnySliding
                     ? new Vector3(0f, -0.52f, 0.18f)
-                    : (remoteIsFeralLunging ? new Vector3(0f, 0.16f, 0.42f) : Vector3.zero);
+                    : (remoteIsFeralLunging ? new Vector3(0f, 0.16f, 0.42f) : Vector3.zero));
 
                 Quaternion targetLocalRot = remoteIsBunnySliding
                     ? Quaternion.Euler(-58f, 0f, 0f)
@@ -997,13 +1015,13 @@ public class ArenaCombatController : MonoBehaviour
             {
                 remoteDurianRollAngle = Mathf.Repeat(remoteDurianRollAngle + Time.deltaTime * 540f, 360f);
                 float bounce = Mathf.Abs(Mathf.Sin(remoteDurianRollAngle * Mathf.Deg2Rad)) * 0.16f;
-                remotePlantVisualRoot.localPosition = new Vector3(0f, -0.15f + bounce, 0f);
+                remotePlantVisualRoot.localPosition = remoteVisualBaseLocalPos + new Vector3(0f, -0.15f + bounce, 0f);
                 remotePlantVisualRoot.localRotation = Quaternion.Euler(remoteDurianRollAngle, 0f, 0f);
             }
             else
             {
                 remoteDurianRollAngle = 0f;
-                remotePlantVisualRoot.localPosition = Vector3.Lerp(remotePlantVisualRoot.localPosition, Vector3.zero, Time.deltaTime * 14f);
+                remotePlantVisualRoot.localPosition = Vector3.Lerp(remotePlantVisualRoot.localPosition, remoteVisualBaseLocalPos, Time.deltaTime * 14f);
                 remotePlantVisualRoot.localRotation = Quaternion.Slerp(remotePlantVisualRoot.localRotation, Quaternion.identity, Time.deltaTime * 14f);
             }
         }
@@ -1211,13 +1229,45 @@ public class ArenaCombatController : MonoBehaviour
         {
             ArenaVfxFactory.SpawnMoonExplosion(arena3DRoot.transform, startPos);
         }
+        else if (fxType == "HAZMAT_BIO_CHARGE")
+        {
+            HazmatUnitAnimator hzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<HazmatUnitAnimator>(true) : null;
+            hzAnim?.SetBioCharging(true);
+        }
+        else if (fxType == "HAZMAT_BIO_CANCEL")
+        {
+            HazmatUnitAnimator hzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<HazmatUnitAnimator>(true) : null;
+            hzAnim?.SetBioCharging(false);
+        }
+        else if (fxType == "ACID_SHOT_ARC")
+        {
+            HazmatUnitAnimator hzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<HazmatUnitAnimator>(true) : null;
+            hzAnim?.TriggerAcidShot();
+            Vector3 muzzle = hzAnim != null ? hzAnim.GetMuzzleWorldPosition() : startPos;
+            ArenaVfxFactory.SpawnHazmatAcidSkillshot(
+                arena3DRoot.transform,
+                muzzle,
+                endPos,
+                gravity: 19.0f,
+                hitRadius: 0.26f,
+                maxLifetime: 3.0f,
+                ignoreCollider: c => remoteArenaAvatar != null && c.transform.IsChildOf(remoteArenaAvatar.transform),
+                isTargetHitbox: null,
+                onImpact: null);
+        }
         else if (fxType == "ACID_SHOT")
         {
-            DispatchHitscanVisuals(grid.GetHazmatAcidShotConfig(), startPos, endPos, false);
+            HazmatUnitAnimator hzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<HazmatUnitAnimator>(true) : null;
+            hzAnim?.TriggerAcidShot();
+            Vector3 muzzle = hzAnim != null ? hzAnim.GetMuzzleWorldPosition() : startPos;
+            DispatchHitscanVisuals(grid.GetHazmatAcidShotConfig(), muzzle, endPos, false);
         }
         else if (fxType == "ACID_BURST")
         {
-            DispatchHitscanVisuals(grid.GetHazmatSludgeBlastConfig(), startPos, endPos, false);
+            HazmatUnitAnimator hzAnim = remoteZombieVisualRoot != null ? remoteZombieVisualRoot.GetComponentInChildren<HazmatUnitAnimator>(true) : null;
+            hzAnim?.TriggerBioFire();
+            Vector3 muzzle = hzAnim != null ? hzAnim.GetMuzzleWorldPosition() : startPos;
+            DispatchHitscanVisuals(grid.GetHazmatSludgeBlastConfig(), muzzle, endPos, false);
             ArenaVfxFactory.SpawnAcidExplosion(arena3DRoot.transform, endPos);
         }
         else if (fxType == "BAMBOO_SLUG_ARC")
@@ -1356,11 +1406,14 @@ public class ArenaCombatController : MonoBehaviour
             {
                 float recoilBack = Mathf.Clamp01(hazmatGunRecoilTimer / 0.28f) * 0.14f;
                 float bobY = Mathf.Sin(Time.time * 4.5f) * 0.01f;
+                float chargePct = isChargingHazmatBioLocal ? (1f - Mathf.Clamp01(hazmatBioChargeTimer / 0.45f)) : 0f;
+                float vibX = isChargingHazmatBioLocal ? (Mathf.Sin(Time.time * 68f) * 0.008f * chargePct) : 0f;
                 localHazmatPovVisual.transform.position = cam.transform.position
-                    + cam.transform.forward * (0.60f - recoilBack)
-                    + cam.transform.right * 0.34f
+                    + cam.transform.forward * (0.60f - recoilBack - 0.04f * chargePct)
+                    + cam.transform.right * (0.34f + vibX)
                     - cam.transform.up * (0.26f + bobY);
-                localHazmatPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(-recoilBack * 45f, -4f, 0f);
+                localHazmatPovVisual.transform.rotation = cam.transform.rotation * Quaternion.Euler(-recoilBack * 45f - chargePct * 5f, -4f, 0f);
+                UpdateLocalHazmatPovAura(localHazmatPovVisual, isChargingHazmatBioLocal, chargePct);
             }
         }
         else if (isZombie && activeZombie != ZombieType.Hazmat && cam != null)
@@ -1594,6 +1647,18 @@ public class ArenaCombatController : MonoBehaviour
             }
         }
 
+        if (isChargingHazmatBioLocal)
+        {
+            hazmatBioChargeTimer -= Time.deltaTime;
+            if (hazmatBioChargeTimer <= 0f)
+            {
+                isChargingHazmatBioLocal = false;
+                hazmatBioChargeTimer = 0f;
+                FireHazmatSludgeBlast(pc);
+            }
+            return true;
+        }
+
         if (isChargingRoseThorn)
         {
             roseThornChargeTimer -= Time.deltaTime;
@@ -1710,9 +1775,11 @@ public class ArenaCombatController : MonoBehaviour
             }
             else if (activeZombie == ZombieType.Hazmat)
             {
-                if ((rightClick || keyE || keyQ) && arenaSecondaryCooldownTimer <= 0f)
+                if ((rightClick || keyE || keyQ) && arenaSecondaryCooldownTimer <= 0f && !isChargingHazmatBioLocal)
                 {
-                    FireHazmatSludgeBlast(pc);
+                    isChargingHazmatBioLocal = true;
+                    hazmatBioChargeTimer = 0.45f;
+                    grid.NotifyArenaAbilityFx("HAZMAT_BIO_CHARGE", pc.transform.position, pc.transform.forward);
                 }
                 else if (leftClick && arenaAbilityCooldownTimer <= 0f)
                 {
@@ -1797,10 +1864,51 @@ public class ArenaCombatController : MonoBehaviour
         arenaLastHitLabel = $"⚡ PARRIED {incomingDamage} DMG! +{bonusPct:F0}% SPEED FOR 3.0s! ⚡";
     }
 
+    private void UpdateLocalHazmatPovAura(GameObject gunRoot, bool active, float chargePct)
+    {
+        if (gunRoot == null) return;
+        float dt = Time.deltaTime;
+        float pulse = active ? (0.45f + 0.85f * chargePct + 0.14f * Mathf.Sin(Time.time * 28f)) : 0f;
+        foreach (string childName in new[] { "HZ_PovAuraCore", "HZ_PovAuraRing1", "HZ_PovAuraRing2" })
+        {
+            Transform t = gunRoot.transform.Find(childName);
+            if (t == null) continue;
+            if (t.gameObject.activeSelf != active)
+            {
+                t.gameObject.SetActive(active);
+            }
+            if (!active) continue;
+
+            if (childName == "HZ_PovAuraCore")
+            {
+                t.localScale = Vector3.one * (0.24f * pulse);
+                t.Rotate(0f, dt * 320f, dt * 240f, Space.Self);
+            }
+            else if (childName == "HZ_PovAuraRing1")
+            {
+                t.localScale = new Vector3(0.28f * pulse, 0.016f, 0.28f * pulse);
+                t.Rotate(0f, dt * 460f, dt * 360f, Space.Self);
+            }
+            else
+            {
+                t.localScale = new Vector3(0.34f * pulse, 0.014f, 0.34f * pulse);
+                t.Rotate(dt * 340f, -dt * 420f, 0f, Space.Self);
+            }
+        }
+    }
+
     private void CancelAllActiveArenaAbilities(PlayerController pc)
     {
         isChargingRoseThorn = false;
         roseThornChargeTimer = 0f;
+        bool wasChargingBio = isChargingHazmatBioLocal;
+        isChargingHazmatBioLocal = false;
+        hazmatBioChargeTimer = 0f;
+        UpdateLocalHazmatPovAura(localHazmatPovVisual, false, 0f);
+        if (wasChargingBio && grid != null && pc != null)
+        {
+            grid.NotifyArenaAbilityFx("HAZMAT_BIO_CANCEL", pc.transform.position, pc.transform.forward);
+        }
 
         StopDurianRoll(pc);
 
@@ -1990,22 +2098,68 @@ public class ArenaCombatController : MonoBehaviour
         Camera aimCam = GetCharacterAimCamera(pc);
         if (aimCam == null) return;
 
-        Vector3 start = pc.transform.position + new Vector3(0f, 0.50f, 0f) + aimCam.transform.forward * 0.55f + aimCam.transform.right * 0.22f;
-        HitscanResult hitResult = HitscanRayUtility.PerformHitscan(
-            aimCam,
-            start,
-            grid.GetHazmatAcidShotConfig(),
-            IsOpponentHitbox,
-            c => c.GetComponent<PlayerController>() != null);
-
-        grid.NotifyArenaHitscanFired(hitResult);
-        grid.NotifyArenaAbilityFx("ACID_SHOT", start, hitResult.endPoint);
-
-        if (hitResult.hitOpponent)
+        Vector3 start = pc.transform.position + new Vector3(0f, 0.50f, 0f) + aimCam.transform.forward * 0.60f + aimCam.transform.right * 0.26f;
+        if (localHazmatPovVisual != null)
         {
-            int dmg = 20 + Mathf.RoundToInt(remoteArenaMaxHP * 0.04f);
-            DealDamageToOpponent(dmg, $"CORROSIVE ACID HIT ({dmg} DMG)!", 0f);
+            Transform povMuzzle = localHazmatPovVisual.transform.Find("Muzzle");
+            if (povMuzzle != null)
+            {
+                start = povMuzzle.position;
+            }
         }
+
+        Ray aimRay = aimCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        Vector3 aimTarget = aimRay.origin + aimRay.direction * 28f;
+        RaycastHit[] aimHits = Physics.RaycastAll(aimRay, 55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        if (aimHits != null && aimHits.Length > 0)
+        {
+            float closestDist = float.MaxValue;
+            for (int i = 0; i < aimHits.Length; i++)
+            {
+                Collider c = aimHits[i].collider;
+                if (c == null || c.GetComponent<PlayerController>() != null || c.GetComponentInParent<PlayerController>() != null) continue;
+                if (c.isTrigger && !IsOpponentHitbox(c)) continue;
+                if (aimHits[i].distance < closestDist)
+                {
+                    closestDist = aimHits[i].distance;
+                    aimTarget = aimHits[i].point;
+                }
+            }
+        }
+
+        Vector3 aimVec = aimTarget - start;
+        Vector3 aimDir = aimVec.sqrMagnitude >= 2.25f ? aimVec.normalized : aimCam.transform.forward.normalized;
+        Vector3 launchVel = aimDir * 32.0f + Vector3.up * 4.0f;
+
+        ArenaVfxFactory.SpawnHazmatAcidSkillshot(
+            arena3DRoot != null ? arena3DRoot.transform : null,
+            start,
+            launchVel,
+            gravity: 19.0f,
+            hitRadius: 0.28f,
+            maxLifetime: 3.0f,
+            ignoreCollider: c => c.GetComponent<PlayerController>() != null || c.GetComponentInParent<PlayerController>() != null,
+            isTargetHitbox: IsOpponentHitbox,
+            onImpact: (impactPos, directHit) =>
+            {
+                if (!isIn3DArena || arenaResolving || remoteArenaAvatar == null) return;
+
+                int dmg = 20 + Mathf.RoundToInt(remoteArenaMaxHP * 0.04f);
+                if (directHit)
+                {
+                    DealDamageToOpponent(dmg, $"CORROSIVE ACID HIT ({dmg} DMG)!", 0f);
+                    return;
+                }
+
+                float splashDist = Vector3.Distance(impactPos, remoteArenaAvatar.transform.position);
+                if (splashDist <= 1.55f)
+                {
+                    int splashDmg = Mathf.Max(8, Mathf.RoundToInt(dmg * 0.5f));
+                    DealDamageToOpponent(splashDmg, $"ACID SPLAT SPLASH ({splashDmg} DMG)!", 0f);
+                }
+            });
+
+        grid.NotifyArenaAbilityFx("ACID_SHOT_ARC", start, launchVel);
     }
 
     private void FireHazmatSludgeBlast(PlayerController pc)

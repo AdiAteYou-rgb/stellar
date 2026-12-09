@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Factory for spawning 3D Arena combat VFX (explosions, parry bursts, durian spikes, zombie slashes).
+/// Factory for spawning 3D Arena combat VFX (explosions, paint splats, parry bursts, durian spikes, zombie slashes).
 /// </summary>
 public static class ArenaVfxFactory
 {
+    private const int MaxActivePaintSplats = 45;
+    private static readonly Queue<GameObject> s_ActivePaintSplats = new Queue<GameObject>();
     public static void SpawnMoonExplosion(Transform arenaRoot, Vector3 center)
     {
         ArenaSfxPlayer.PlayBigExplosion(0.9f);
@@ -135,6 +138,275 @@ public static class ArenaVfxFactory
             new Color(0.30f, 1.0f, 0.22f),
             new Color(0.14f, 0.65f, 0.12f),
             endScale: 3.2f);
+    }
+
+    public static void SpawnHazmatAcidSkillshot(
+        Transform arenaRoot,
+        Vector3 startPos,
+        Vector3 launchVelocity,
+        float gravity,
+        float hitRadius,
+        float maxLifetime,
+        Func<Collider, bool> ignoreCollider,
+        Func<Collider, bool> isTargetHitbox,
+        Action<Vector3, bool> onImpact)
+    {
+        GameObject projRoot = new GameObject("HazmatAcidSkillshotFX");
+        if (arenaRoot != null)
+        {
+            projRoot.transform.SetParent(arenaRoot, true);
+        }
+
+        Material outerMat = MaterialCache.GetColoredMaterial(new Color(0.16f, 0.89f, 0.14f));
+        Material coreMat = MaterialCache.GetColoredMaterial(new Color(0.53f, 1.0f, 0.28f));
+
+        GameObject outerGlob = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        outerGlob.name = "AcidGlobOuter";
+        outerGlob.transform.SetParent(projRoot.transform, false);
+        outerGlob.transform.localScale = new Vector3(0.30f, 0.28f, 0.36f);
+        MaterialCache.DestroyCollider(outerGlob);
+        outerGlob.GetComponent<Renderer>().sharedMaterial = outerMat;
+
+        GameObject innerCore = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        innerCore.name = "AcidGlobCore";
+        innerCore.transform.SetParent(projRoot.transform, false);
+        innerCore.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+        innerCore.transform.localScale = new Vector3(0.19f, 0.18f, 0.23f);
+        MaterialCache.DestroyCollider(innerCore);
+        innerCore.GetComponent<Renderer>().sharedMaterial = coreMat;
+
+        GameObject trailDrop1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        trailDrop1.name = "AcidTrailDrop1";
+        trailDrop1.transform.SetParent(projRoot.transform, false);
+        trailDrop1.transform.localPosition = new Vector3(0f, 0.04f, -0.24f);
+        trailDrop1.transform.localScale = new Vector3(0.13f, 0.12f, 0.16f);
+        MaterialCache.DestroyCollider(trailDrop1);
+        trailDrop1.GetComponent<Renderer>().sharedMaterial = outerMat;
+
+        GameObject trailDrop2 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        trailDrop2.name = "AcidTrailDrop2";
+        trailDrop2.transform.SetParent(projRoot.transform, false);
+        trailDrop2.transform.localPosition = new Vector3(0.03f, -0.02f, -0.38f);
+        trailDrop2.transform.localScale = new Vector3(0.08f, 0.08f, 0.10f);
+        MaterialCache.DestroyCollider(trailDrop2);
+        trailDrop2.GetComponent<Renderer>().sharedMaterial = coreMat;
+
+        HazmatAcidProjectileFx fx = projRoot.AddComponent<HazmatAcidProjectileFx>();
+        fx.InitializeSkillshot(
+            startPos,
+            launchVelocity,
+            gravity,
+            hitRadius,
+            maxLifetime,
+            arenaRoot,
+            ignoreCollider,
+            isTargetHitbox,
+            onImpact);
+    }
+
+    public static void SpawnAcidSplatBurst(Transform arenaRoot, Vector3 center, Vector3 normal)
+    {
+        if (arenaRoot == null) return;
+        Vector3 safeNormal = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
+
+        ArenaSfxPlayer.PlaySmallExplosion(0.45f);
+
+        GameObject root = new GameObject("HazmatAcidSplatBurstFX");
+        root.transform.SetParent(arenaRoot, true);
+        root.transform.SetPositionAndRotation(center + safeNormal * 0.05f, Quaternion.FromToRotation(Vector3.up, safeNormal));
+
+        Material ringMat = MaterialCache.GetColoredMaterial(new Color(0.17f, 0.91f, 0.15f));
+        Material dropMat = MaterialCache.GetColoredMaterial(new Color(0.55f, 1.0f, 0.29f));
+
+        GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.transform.SetParent(root.transform, false);
+        ring.transform.localPosition = Vector3.zero;
+        ring.transform.localScale = new Vector3(0.85f, 0.03f, 0.85f);
+        MaterialCache.DestroyCollider(ring);
+        ring.GetComponent<Renderer>().sharedMaterial = ringMat;
+
+        const int dropletCount = 8;
+        for (int i = 0; i < dropletCount; i++)
+        {
+            float ang = i * (Mathf.PI * 2f / dropletCount);
+            Vector3 dir = new Vector3(Mathf.Cos(ang) * 0.85f, 0.45f, Mathf.Sin(ang) * 0.85f).normalized;
+            GameObject drop = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            drop.transform.SetParent(root.transform, false);
+            drop.transform.localPosition = dir * 0.34f;
+            float sz = (i % 2 == 0) ? 0.14f : 0.10f;
+            drop.transform.localScale = new Vector3(sz, sz, sz * 1.4f);
+            drop.transform.localRotation = Quaternion.LookRotation(dir);
+            MaterialCache.DestroyCollider(drop);
+            drop.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? ringMat : dropMat;
+        }
+
+        ExpandingBurstFx anim = root.AddComponent<ExpandingBurstFx>();
+        anim.duration = 0.32f;
+        anim.startScale = 0.42f;
+        anim.endScale = 2.05f;
+    }
+
+    public static void SpawnGreenAcidPaintSplat(
+        Transform arenaRoot,
+        Vector3 hitPoint,
+        Vector3 hitNormal,
+        Collider hitCollider,
+        bool hitOpponent)
+    {
+        if (!hitOpponent && arenaRoot == null) return;
+        Vector3 safeNormal = hitNormal.sqrMagnitude > 0.001f ? hitNormal.normalized : Vector3.up;
+
+        while (!hitOpponent && s_ActivePaintSplats.Count >= MaxActivePaintSplats)
+        {
+            GameObject oldest = s_ActivePaintSplats.Dequeue();
+            if (oldest != null)
+            {
+                Object.Destroy(oldest);
+            }
+        }
+
+        GameObject splatRoot = new GameObject(hitOpponent ? "GreenPaintSplat_Hit" : "GreenPaintSplat");
+        float randomYaw = UnityEngine.Random.Range(0f, 360f);
+        splatRoot.transform.SetPositionAndRotation(
+            hitPoint + safeNormal * 0.015f,
+            Quaternion.FromToRotation(Vector3.up, safeNormal) * Quaternion.Euler(0f, randomYaw, 0f));
+
+        Transform parentTf = (hitOpponent && hitCollider != null) ? hitCollider.transform : arenaRoot;
+        if (parentTf != null)
+        {
+            splatRoot.transform.SetParent(parentTf, true);
+        }
+
+        float baseWidth = hitOpponent ? 0.52f : UnityEngine.Random.Range(0.85f, 1.05f);
+        Material deepMat = MaterialCache.GetColoredMaterial(new Color(0.08f, 0.61f, 0.09f));     // #149B18
+        Material limeMat = MaterialCache.GetColoredMaterial(new Color(0.17f, 0.91f, 0.15f));     // #2AE826
+        Material highlightMat = MaterialCache.GetColoredMaterial(new Color(0.55f, 1.0f, 0.29f)); // #8CFF4A
+
+        // Central flattened organic puddle
+        GameObject mainPuddle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        mainPuddle.name = "SplatCenter";
+        mainPuddle.transform.SetParent(splatRoot.transform, false);
+        mainPuddle.transform.localScale = new Vector3(baseWidth, 0.035f, baseWidth * UnityEngine.Random.Range(0.84f, 1.15f));
+        MaterialCache.DestroyCollider(mainPuddle);
+        mainPuddle.GetComponent<Renderer>().sharedMaterial = deepMat;
+
+        // 3 irregular overlapping sub-lobes so silhouette reads like splashed liquid paint
+        for (int i = 0; i < 3; i++)
+        {
+            float lobeAngle = i * 118f + UnityEngine.Random.Range(-18f, 18f);
+            float lobeDist = baseWidth * UnityEngine.Random.Range(0.24f, 0.36f);
+            Vector3 offset = Quaternion.Euler(0f, lobeAngle, 0f) * new Vector3(lobeDist, 0.002f, 0f);
+            float lw = baseWidth * UnityEngine.Random.Range(0.54f, 0.72f);
+
+            GameObject lobe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            lobe.name = $"SplatLobe_{i}";
+            lobe.transform.SetParent(splatRoot.transform, false);
+            lobe.transform.localPosition = offset;
+            lobe.transform.localRotation = Quaternion.Euler(0f, lobeAngle, 0f);
+            lobe.transform.localScale = new Vector3(lw, 0.030f, lw * UnityEngine.Random.Range(0.75f, 1.18f));
+            MaterialCache.DestroyCollider(lobe);
+            lobe.GetComponent<Renderer>().sharedMaterial = (i == 1) ? deepMat : limeMat;
+        }
+
+        // 6 scattered outer paint droplets & 3 bright lime glossy highlights
+        int dropCount = 6;
+        float spreadScale = hitOpponent ? 0.56f : 1.0f;
+        for (int i = 0; i < dropCount; i++)
+        {
+            float dAngle = (i * (360f / dropCount)) + UnityEngine.Random.Range(-22f, 22f);
+            float dDist = UnityEngine.Random.Range(0.38f, 0.72f) * spreadScale;
+            Vector3 dPos = Quaternion.Euler(0f, dAngle, 0f) * new Vector3(dDist, 0.002f, 0f);
+            float dw = UnityEngine.Random.Range(0.11f, 0.22f) * spreadScale;
+
+            GameObject droplet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            droplet.name = $"SplatDrop_{i}";
+            droplet.transform.SetParent(splatRoot.transform, false);
+            droplet.transform.localPosition = dPos;
+            droplet.transform.localScale = new Vector3(dw, 0.024f, dw * UnityEngine.Random.Range(0.85f, 1.4f));
+            droplet.transform.localRotation = Quaternion.Euler(0f, dAngle, 0f);
+            MaterialCache.DestroyCollider(droplet);
+            droplet.GetComponent<Renderer>().sharedMaterial = (i % 3 == 0) ? deepMat : limeMat;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            float hAngle = i * 112f + 24f;
+            float hDist = baseWidth * UnityEngine.Random.Range(0.08f, 0.22f);
+            Vector3 hPos = Quaternion.Euler(0f, hAngle, 0f) * new Vector3(hDist, 0.008f, 0f);
+            float hw = baseWidth * UnityEngine.Random.Range(0.18f, 0.28f);
+
+            GameObject hl = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            hl.name = $"SplatHighlight_{i}";
+            hl.transform.SetParent(splatRoot.transform, false);
+            hl.transform.localPosition = hPos;
+            hl.transform.localScale = new Vector3(hw, 0.042f, hw * 0.75f);
+            MaterialCache.DestroyCollider(hl);
+            hl.GetComponent<Renderer>().sharedMaterial = highlightMat;
+        }
+
+        if (!hitOpponent)
+        {
+            s_ActivePaintSplats.Enqueue(splatRoot);
+            TintHitObstacleGreen(hitCollider);
+        }
+
+        if (Application.isPlaying)
+        {
+            Object.Destroy(splatRoot, hitOpponent ? 6.0f : 18.0f);
+        }
+    }
+
+    private static void TintHitObstacleGreen(Collider hitCollider)
+    {
+        if (hitCollider == null) return;
+
+        Transform obstacleRoot = null;
+        Transform cur = hitCollider.transform;
+        while (cur != null)
+        {
+            if (cur.name == "ArenaFloor" || cur.name.StartsWith("Wall_", StringComparison.Ordinal))
+            {
+                return;
+            }
+            if (cur.parent != null && cur.parent.name == "ArenaObstacles_Random")
+            {
+                obstacleRoot = cur;
+                break;
+            }
+            cur = cur.parent;
+        }
+
+        if (obstacleRoot == null) return;
+
+        Color targetGreen = new Color(0.28f, 0.96f, 0.24f, 1f);
+        Renderer[] renderers = obstacleRoot.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer rend = renderers[i];
+            if (rend == null) continue;
+
+            MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+            rend.GetPropertyBlock(mpb);
+
+            Color curCol = Color.clear;
+            Color mpbBase = mpb.GetColor("_BaseColor");
+            if (mpbBase.a > 0.001f)
+            {
+                curCol = mpbBase;
+            }
+            else if (rend.sharedMaterial != null)
+            {
+                if (rend.sharedMaterial.HasProperty("_BaseColor")) curCol = rend.sharedMaterial.GetColor("_BaseColor");
+                else if (rend.sharedMaterial.HasProperty("_Color")) curCol = rend.sharedMaterial.GetColor("_Color");
+            }
+
+            if (curCol.a <= 0.001f) curCol = new Color(0.45f, 0.45f, 0.45f, 1f);
+
+            Color blended = Color.Lerp(curCol, new Color(targetGreen.r, targetGreen.g, targetGreen.b, curCol.a), 0.48f);
+            mpb.SetColor("_BaseColor", blended);
+            mpb.SetColor("_Color", blended);
+            rend.SetPropertyBlock(mpb);
+        }
     }
 
     public static void SpawnParryBurst(Transform arenaRoot, Vector3 center)

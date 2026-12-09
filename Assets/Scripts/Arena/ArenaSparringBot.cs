@@ -18,6 +18,8 @@ public class ArenaSparringBot
     private float roseLaserChargeTimer = 0f;
     private bool normalZombieLunging = false;
     private float normalZombieLungeTimer = 0f;
+    private bool hazmatBioCharging = false;
+    private float hazmatBioChargeTimer = 0f;
     private int zombieBotSlashCombo = 0;
     private int zombieBotActionCounter = 0;
 
@@ -34,6 +36,8 @@ public class ArenaSparringBot
         roseLaserChargeTimer = 0f;
         normalZombieLunging = false;
         normalZombieLungeTimer = 0f;
+        hazmatBioCharging = false;
+        hazmatBioChargeTimer = 0f;
         zombieBotSlashCombo = 0;
         zombieBotActionCounter = 0;
     }
@@ -74,15 +78,15 @@ public class ArenaSparringBot
     {
         if (remoteAvatar == null || pc == null) return;
 
-        if (knockbackVelocity.sqrMagnitude > 0.001f || remoteAvatar.transform.position.y > 1.501f)
+        if (knockbackVelocity.sqrMagnitude > 0.001f || remoteAvatar.transform.position.y > 1.001f)
         {
             knockbackVelocity.y += -9.81f * Time.deltaTime;
             Vector3 nextPos = remoteAvatar.transform.position + knockbackVelocity * Time.deltaTime;
             nextPos.x = Mathf.Clamp(nextPos.x, -20.5f, 20.5f);
             nextPos.z = Mathf.Clamp(nextPos.z, -46.5f, -5.5f);
-            if (nextPos.y <= 1.5f)
+            if (nextPos.y <= 1.0f)
             {
-                nextPos.y = 1.5f;
+                nextPos.y = 1.0f;
                 knockbackVelocity.y = 0f;
                 knockbackVelocity.x = Mathf.Lerp(knockbackVelocity.x, 0f, Time.deltaTime * 10f);
                 knockbackVelocity.z = Mathf.Lerp(knockbackVelocity.z, 0f, Time.deltaTime * 10f);
@@ -103,6 +107,12 @@ public class ArenaSparringBot
         {
             roseLaserCharging = false;
             bambooMortarCharging = false;
+            if (hazmatBioCharging)
+            {
+                hazmatBioCharging = false;
+                hazmatBioChargeTimer = 0f;
+                remoteAvatar.GetComponentInChildren<HazmatUnitAnimator>(true)?.SetBioCharging(false);
+            }
             if (normalZombieLunging)
             {
                 normalZombieLunging = false;
@@ -124,10 +134,42 @@ public class ArenaSparringBot
         {
             roseLaserCharging = false;
             bambooMortarCharging = false;
+            if (hazmatBioCharging)
+            {
+                hazmatBioCharging = false;
+                hazmatBioChargeTimer = 0f;
+                remoteAvatar.GetComponentInChildren<HazmatUnitAnimator>(true)?.SetBioCharging(false);
+            }
             if (normalZombieLunging)
             {
                 normalZombieLunging = false;
                 remoteAvatar.GetComponentInChildren<NormalZombieUnitAnimator>(true)?.SetFeralLunging(false);
+            }
+            return;
+        }
+
+        if (!localIsZombie && activeZombie == ZombieType.Hazmat && hazmatBioCharging)
+        {
+            hazmatBioChargeTimer -= Time.deltaTime;
+            HazmatUnitAnimator hzAnim = remoteAvatar.GetComponentInChildren<HazmatUnitAnimator>(true);
+            hzAnim?.SetBioCharging(true);
+            if (hazmatBioChargeTimer <= 0f)
+            {
+                hazmatBioCharging = false;
+                actionTimer = 2.35f;
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 hStart = hzAnim != null
+                    ? hzAnim.GetMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.35f, 0f) + forwardFallback * 0.85f);
+                Vector3 hTarget = pc.transform.position + new Vector3(0f, 0.20f, 0f);
+                var (hHasLos, hBeamEnd) = raycastLos(hStart, hTarget);
+                hzAnim?.TriggerBioFire();
+                dispatchVisuals(hazmatSludgeBlastHitscan, hStart, hBeamEnd, hHasLos);
+                ArenaVfxFactory.SpawnAcidExplosion(arenaRoot, hBeamEnd);
+                if (hHasLos)
+                {
+                    applyDisruptToLocal(hazmatDisruptDuration);
+                }
             }
             return;
         }
@@ -468,29 +510,58 @@ public class ArenaSparringBot
             }
             else if (activeZombie == ZombieType.Hazmat)
             {
-                actionTimer = 2.1f;
-                Vector3 start = remoteAvatar.transform.position + new Vector3(0f, 0.55f, 0f);
-                Vector3 target = pc.transform.position + new Vector3(0f, 0.20f, 0f);
-                var (hasLos, beamEnd) = raycastLos(start, target);
-                bool shouldDisrupt = localDurianRolling || localChargingRose;
+                zombieBotActionCounter++;
+                HazmatUnitAnimator hzAnim = remoteAvatar.GetComponentInChildren<HazmatUnitAnimator>(true);
+                bool shouldDisrupt = localDurianRolling || localChargingRose || (zombieBotActionCounter % 3 == 0);
                 if (shouldDisrupt)
                 {
-                    dispatchVisuals(hazmatSludgeBlastHitscan, start, beamEnd, hasLos);
-                    ArenaVfxFactory.SpawnAcidExplosion(arenaRoot, beamEnd);
-                    if (hasLos)
-                    {
-                        applyDisruptToLocal(hazmatDisruptDuration);
-                    }
+                    hazmatBioCharging = true;
+                    hazmatBioChargeTimer = 0.55f;
+                    hzAnim?.SetBioCharging(true);
+                    return;
                 }
-                else
-                {
-                    dispatchVisuals(hazmatAcidShotHitscan, start, beamEnd, hasLos);
-                    if (hasLos)
+
+                actionTimer = 2.1f;
+                hzAnim?.TriggerAcidShot();
+                Vector3 forwardFallback = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                Vector3 hStart = hzAnim != null
+                    ? hzAnim.GetMuzzleWorldPosition()
+                    : (remoteAvatar.transform.position + new Vector3(0f, 0.35f, 0f) + forwardFallback * 0.85f);
+                Vector3 hTarget = pc.transform.position + new Vector3(0f, 0.35f, 0f);
+
+                float dist = Vector3.Distance(hStart, hTarget);
+                float gravity = 19.0f;
+                float flightTime = Mathf.Clamp(dist / 29.0f, 0.22f, 1.35f);
+                Vector3 delta = hTarget - hStart;
+                Vector3 launchVel = new Vector3(
+                    delta.x / flightTime,
+                    (delta.y + 0.5f * gravity * flightTime * flightTime) / flightTime,
+                    delta.z / flightTime);
+
+                ArenaVfxFactory.SpawnHazmatAcidSkillshot(
+                    arenaRoot,
+                    hStart,
+                    launchVel,
+                    gravity: gravity,
+                    hitRadius: 0.26f,
+                    maxLifetime: 3.0f,
+                    ignoreCollider: c => remoteAvatar != null && (c.transform == remoteAvatar.transform || c.transform.IsChildOf(remoteAvatar.transform)),
+                    isTargetHitbox: c => c.GetComponent<PlayerController>() != null || c.GetComponentInParent<PlayerController>() != null,
+                    onImpact: (impactPos, directHit) =>
                     {
+                        if (pc == null) return;
                         int dmg2 = 20 + Mathf.RoundToInt(localArenaMaxHP * 0.04f);
-                        applyDamageToLocal(dmg2, 0f);
-                    }
-                }
+                        if (directHit)
+                        {
+                            applyDamageToLocal(dmg2, 0f);
+                            return;
+                        }
+                        float splashDist = Vector3.Distance(impactPos, pc.transform.position);
+                        if (splashDist <= 1.50f)
+                        {
+                            applyDamageToLocal(Mathf.Max(8, Mathf.RoundToInt(dmg2 * 0.5f)), 0f);
+                        }
+                    });
             }
             else
             {

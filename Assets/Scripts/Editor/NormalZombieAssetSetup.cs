@@ -196,10 +196,15 @@ public static class NormalZombieAssetSetup
         {
             NormalZombieUnitAnimator nzAnim = nzRoot.AddComponent<NormalZombieUnitAnimator>();
 
+            GameObject offsetPivot = new GameObject("ModelOffsetPivot");
+            offsetPivot.transform.SetParent(nzRoot.transform, false);
+            offsetPivot.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            offsetPivot.transform.localRotation = Quaternion.identity;
+
             GameObject modelObj = (GameObject)PrefabUtility.InstantiatePrefab(nzFbx);
             modelObj.name = "NormalZombieModel";
-            modelObj.transform.SetParent(nzRoot.transform, false);
-            modelObj.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            modelObj.transform.SetParent(offsetPivot.transform, false);
+            modelObj.transform.localPosition = Vector3.zero;
             Quaternion baseRot = modelObj.transform.localRotation;
             nzTris = ApplyMaterials(modelObj, mats);
 
@@ -207,7 +212,8 @@ public static class NormalZombieAssetSetup
             float headZ = GetPartCenterZ(modelObj, "NZ_Head");
             if (!float.IsNaN(eyeZ) && !float.IsNaN(headZ) && eyeZ < headZ)
             {
-                modelObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * baseRot;
+                offsetPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelObj.transform.localRotation = baseRot;
                 rotated180 = true;
             }
 

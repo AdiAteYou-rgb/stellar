@@ -158,10 +158,15 @@ public static class BucketheadZombieAssetSetup
         {
             BucketheadUnitAnimator bhAnim = bhRoot.AddComponent<BucketheadUnitAnimator>();
 
+            GameObject offsetPivot = new GameObject("ModelOffsetPivot");
+            offsetPivot.transform.SetParent(bhRoot.transform, false);
+            offsetPivot.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            offsetPivot.transform.localRotation = Quaternion.identity;
+
             GameObject modelObj = (GameObject)PrefabUtility.InstantiatePrefab(bhFbx);
             modelObj.name = "BucketheadZombieModel";
-            modelObj.transform.SetParent(bhRoot.transform, false);
-            modelObj.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            modelObj.transform.SetParent(offsetPivot.transform, false);
+            modelObj.transform.localPosition = Vector3.zero;
             Quaternion baseRot = modelObj.transform.localRotation;
             int tris = ApplyMaterials(modelObj, mats);
 
@@ -170,7 +175,8 @@ public static class BucketheadZombieAssetSetup
             bool rotated180 = false;
             if (!float.IsNaN(eyeZ) && !float.IsNaN(headZ) && eyeZ < headZ)
             {
-                modelObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * baseRot;
+                offsetPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelObj.transform.localRotation = baseRot;
                 rotated180 = true;
             }
 

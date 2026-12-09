@@ -33,7 +33,7 @@ BLEND_PATH = os.path.join(SCRIPT_DIR, "BucketheadZombie.blend")
 UNITY_MODEL_DIR = os.path.join(PROJECT_ROOT, "Assets", "Resources", "Models", "BucketheadZombie")
 UNITY_TEX_DIR = os.path.join(UNITY_MODEL_DIR, "Textures")
 
-BUCKET_PIVOT = Vector((0.0, -0.025, 1.565))
+BUCKET_PIVOT = Vector((0.0, -0.025, 1.545))
 
 
 def ensure_dirs():
@@ -56,20 +56,20 @@ def build_bucket_meshes(col, mats):
     # Profile starting cleanly at z=0.0 relative to BUCKET_PIVOT (inner/rolled lip -> outer wall -> crown dome)
     wall_profile = [
         # (local_z, r, has_dent)
-        (0.030, 0.308, False),  # Inner tuck inside rolled bottom lip
-        (0.008, 0.324, False),
-        (0.000, 0.342, False),  # Ground contact base of rolled rim!
-        (0.020, 0.354, False),  # Rolled lower rim outer swell
-        (0.046, 0.342, False),
-        (0.056, 0.322, True),   # Lower wall waist
-        (0.145, 0.312, True),
-        (0.240, 0.302, True),   # Stamping ridge 1
-        (0.252, 0.308, False),
-        (0.264, 0.300, True),
-        (0.365, 0.289, True),
-        (0.398, 0.283, False),  # Top rim bevel
-        (0.415, 0.258, False),  # Domed steel tank lid transition
-        (0.425, 0.140, False),
+        (0.030, 0.330, False),  # Inner tuck inside rolled bottom lip
+        (0.008, 0.346, False),
+        (0.000, 0.364, False),  # Ground contact base of rolled rim!
+        (0.020, 0.376, False),  # Rolled lower rim outer swell
+        (0.046, 0.364, False),
+        (0.056, 0.344, True),   # Lower wall waist
+        (0.145, 0.334, True),
+        (0.240, 0.324, True),   # Stamping ridge 1
+        (0.252, 0.330, False),
+        (0.264, 0.322, True),
+        (0.365, 0.311, True),
+        (0.398, 0.305, False),  # Top rim bevel
+        (0.415, 0.280, False),  # Domed steel tank lid transition
+        (0.425, 0.162, False),
     ]
 
     dent_centers = [
@@ -122,7 +122,7 @@ def build_bucket_meshes(col, mats):
         # Flatten into thick paint blob & wrap onto front cylinder wall
         ang = -0.5 * math.pi + v.co.x * 0.25 + v.co.z * 0.08
         lz = 0.235 + v.co.z * 0.072 + 0.015 * math.sin(v.co.x * 3.0)
-        taper_r = 0.304 - (lz - 0.14) * 0.10
+        taper_r = 0.326 - (lz - 0.14) * 0.10
         thick = 0.011 * max(0.0, -v.co.y)
         r_s = taper_r + thick
         v.co = BUCKET_PIVOT + Vector((math.cos(ang) * r_s, math.sin(ang) * r_s, lz))
@@ -137,8 +137,8 @@ def build_bucket_meshes(col, mats):
     for i in range(n_h):
         t = (i / (n_h - 1)) * 2.0 - 1.0  # -1 (Right hinge) .. +1 (Left hinge)
         ang = t * (0.48 * math.pi)
-        x = math.sin(ang) * 0.365
-        y = -math.cos(ang) * 0.375
+        x = math.sin(ang) * 0.387
+        y = -math.cos(ang) * 0.397
         z = BUCKET_PIVOT.z + 0.068 - 0.095 * math.cos(ang) * (1.0 - 0.25 * t)
         handle_pts.append(Vector((x, y, z)))
     bm_handle = zml.build_tube_along_points(handle_pts, [0.013] * len(handle_pts), n_seg=8, cap_ends=True)
@@ -215,33 +215,37 @@ def author_buckethead_animations(arm_obj, bucket_objs):
                         pb_bk.keyframe_insert(data_path="rotation_euler", frame=fr)
         zml.smooth_action_fcurves(act)
 
-    # BucketBlock (frames 1..25 loop): Buckethead curls tight down inside giant tank-scale Bucket dome!
+    # BucketBlock (frames 1..25 loop): Mute all other NLA tracks FIRST so f=1 never pops upright!
+    for tr in (t_idle, t_walk, t_sr, t_sl, t_sb):
+        tr.mute = True
+
     blk_act = bpy.data.actions.new("BucketBlock")
     arm_obj.animation_data.action = blk_act
 
     for idx, f in enumerate([1, 7, 13, 19, 25]):
+        scene.frame_set(f)
         rumble = math.sin(2.0 * math.pi * (idx / 4.0))
         zml.reset_pose_bones(arm_obj)
-        # Curl zombie tightly down in center & completely enclosed inside tank dome
-        set_world_loc_delta("Bone_Hips", Vector((0.0, 0.08, -0.39 - 0.008 * abs(rumble))))
-        set_world_rot("Bone_Hips", Vector((1.0, 0.0, 0.0)), 14.0)
-        set_world_rot("Bone_Torso", Vector((1.0, 0.0, 0.0)), 34.0)
-        set_world_rot("Bone_Head", Vector((1.0, 0.0, 0.0)), 22.0)
-        set_world_rot("Bone_Leg_L", Vector((1.0, 0.0, 0.0)), -76.0)
-        set_world_rot("Bone_Leg_R", Vector((1.0, 0.0, 0.0)), -76.0)
+        # Curl zombie deeper inside center so every single frame 1..25 stays 100% enclosed in the tank bucket
+        set_world_loc_delta("Bone_Hips", Vector((0.0, 0.08, -0.35 - 0.006 * abs(rumble))))
+        set_world_rot("Bone_Hips", Vector((1.0, 0.0, 0.0)), 16.0)
+        set_world_rot("Bone_Torso", Vector((1.0, 0.0, 0.0)), 36.0)
+        set_world_rot("Bone_Head", Vector((1.0, 0.0, 0.0)), 24.0)
+        set_world_rot("Bone_Leg_L", Vector((1.0, 0.0, 0.0)), -94.0)
+        set_world_rot("Bone_Leg_R", Vector((1.0, 0.0, 0.0)), -94.0)
         set_world_rot("Bone_UpperArm_L", Vector((0.0, 0.0, 1.0)), -45.0)
         set_world_rot("Bone_UpperArm_R", Vector((0.0, 0.0, 1.0)), 45.0)
         set_world_rot("Bone_Forearm_L", Vector((0.0, 0.0, 1.0)), -58.0)
         set_world_rot("Bone_Forearm_R", Vector((0.0, 0.0, 1.0)), 58.0)
         zml.apply_tie_pose(set_world_rot, pitch_deg=14.0, left_swing_deg=10.0, lag_phase=0.5, swing_amp=2.0)
 
-        # Giant upright Tank-Bucket shifted slightly forward (-0.12) & scaled 2.95x to cover him 100%!
-        tank_rot = Quaternion(Euler((math.radians(rumble * 1.1), math.radians(rumble * 0.9), 0.0), "XYZ"))
+        # Uniform 3.05x tank scale so FBX export/Unity Generic rig keeps zero non-uniform scale distortion
+        tank_rot = Quaternion(Euler((math.radians(rumble * 1.0), math.radians(rumble * 0.8), 0.0), "XYZ"))
         set_bucket_armature_pose(
             arm_obj,
-            world_pos=Vector((0.0, -0.14, 0.015)),
+            world_pos=Vector((0.0, -0.15, 0.012)),
             world_rot=tank_rot,
-            local_scale=Vector((2.98, 2.98, 2.80)),
+            local_scale=Vector((3.05, 3.05, 3.05)),
         )
         zml.key_all_bones(arm_obj, f)
 
@@ -249,6 +253,9 @@ def author_buckethead_animations(arm_obj, bucket_objs):
     t_blk = arm_obj.animation_data.nla_tracks.new()
     t_blk.name = "BucketBlock"
     t_blk.strips.new("BucketBlock", 1, blk_act).name = "BucketBlock"
+
+    for tr in (t_idle, t_walk, t_sr, t_sl, t_sb, t_blk):
+        tr.mute = False
 
     arm_obj.animation_data.action = None
     zml.reset_pose_bones(arm_obj)
@@ -333,21 +340,49 @@ def main():
     bv, bp, bt, bmin, bmax = zml.collection_mesh_stats(bh_col)
     print(f"BUCKETHEAD_STATS: verts={bv} polys={bp} tris={bt} width={bmax.x-bmin.x:.3f}m depth={bmax.y-bmin.y:.3f}m min_z={bmin.z:.4f}m max_z={bmax.z:.3f}m")
 
-    # Verify BucketBlock tank containment bounds directly in Blender
+    # Verify BucketBlock tank containment across EVERY frame 1..25 (head & full body strictly enclosed)
     t_idle.mute = True
     t_blk.mute = False
-    scene.frame_set(13)
-    bpy.context.view_layer.update()
-    bk_pts = [bucket_objs[0].matrix_world @ v.co for v in bucket_objs[0].data.vertices]
-    bk_min_z = min(p.z for p in bk_pts)
-    bk_max_z = max(p.z for p in bk_pts)
-    bk_rad = max(math.hypot(p.x, p.y) for p in bk_pts)
-    print(f"BUCKET_TANK_BOUNDS: min_z={bk_min_z:.4f}m max_z={bk_max_z:.3f}m radius={bk_rad:.3f}m")
+    check_names = [
+        "BH_Head", "BH_Eye_R", "BH_Eye_L", "BH_Torso",
+        "BH_UpperArm_L", "BH_UpperArm_R", "BH_Forearm_L", "BH_Forearm_R",
+        "BH_Leg_L", "BH_Leg_R", "BH_Shoe_L", "BH_Shoe_R", "BH_Tie",
+    ]
+    total_outside = 0
+    bk_min_z_all, bk_max_z_all, bk_rad_all = 999.0, -999.0, 0.0
+    for fr in range(1, 26):
+        scene.frame_set(fr)
+        bpy.context.view_layer.update()
+        bk_pts = [bucket_objs[0].matrix_world @ v.co for v in bucket_objs[0].data.vertices]
+        bk_min_z = min(p.z for p in bk_pts)
+        bk_max_z = max(p.z for p in bk_pts)
+        bk_center = sum(bk_pts, Vector((0.0, 0.0, 0.0))) / len(bk_pts)
+        bk_rad = max(math.hypot(p.x - bk_center.x, p.y - bk_center.y) for p in bk_pts)
+        bk_min_z_all = min(bk_min_z_all, bk_min_z)
+        bk_max_z_all = max(bk_max_z_all, bk_max_z)
+        bk_rad_all = max(bk_rad_all, bk_rad)
+        for mname in check_names:
+            mobj = bpy.data.objects.get(mname)
+            if mobj is None:
+                continue
+            for v in mobj.data.vertices:
+                wp = mobj.matrix_world @ v.co
+                r_dist = math.hypot(wp.x - bk_center.x, wp.y - bk_center.y)
+                if wp.z > bk_max_z - 0.02 or wp.z < bk_min_z - 0.02 or r_dist > bk_rad * 0.90:
+                    total_outside += 1
+    print(f"BUCKET_TANK_BOUNDS: min_z={bk_min_z_all:.4f}m max_z={bk_max_z_all:.3f}m radius={bk_rad_all:.3f}m")
+    print(f"BLK_ALL_FRAMES_OUTSIDE={total_outside}")
+    if total_outside > 0:
+        raise RuntimeError(f"BucketBlock vertices leaked outside bucket: {total_outside}")
 
     t_blk.mute = True
     t_idle.mute = False
     scene.frame_set(1)
     bpy.context.view_layer.update()
+    idle_head = bpy.data.objects["BH_Head"]
+    idle_bk_pts = [bucket_objs[0].matrix_world @ v.co for v in bucket_objs[0].data.vertices]
+    idle_hd_pts = [idle_head.matrix_world @ v.co for v in idle_head.data.vertices]
+    print(f"IDLE_CROWN_CHECK: bktZ=[{min(p.z for p in idle_bk_pts):.3f},{max(p.z for p in idle_bk_pts):.3f}] headZ=[{min(p.z for p in idle_hd_pts):.3f},{max(p.z for p in idle_hd_pts):.3f}]")
 
     cam_obj, _ = zml.setup_preview_studio(studio_col)
     look_tgt = Vector((0.0, -0.05, 1.00))
@@ -392,11 +427,11 @@ def main():
         v_paths.append(out)
     zml.stitch_grid_2x2(v_paths, "Buckethead_PreviewSheet", os.path.join(PREVIEW_DIR, "Buckethead_PreviewSheet.png"))
 
-    # 2. Tank Block Comparison Strip (Standing -> Walk w/ Tie Swing -> Curled Giant Tank Bucket Block)
+    # 2. Tank Block Comparison Strip (Idle -> Walk w/ Tie Swing -> Block Frame 1 -> Block Frame 13)
     t_walk.mute = True
     zml.aim_camera(cam_obj, (1.85, -2.65, 1.25), Vector((0.0, -0.02, 0.78)))
     blk_paths = []
-    for label, track, fnum in [("idle", t_idle, 1), ("walk_tie", t_walk, 8), ("tank_block", t_blk, 13)]:
+    for label, track, fnum in [("idle", t_idle, 1), ("walk_tie", t_walk, 8), ("block_f1", t_blk, 1), ("block_f13", t_blk, 13)]:
         track.mute = False
         scene.frame_set(fnum)
         bpy.context.view_layer.update()

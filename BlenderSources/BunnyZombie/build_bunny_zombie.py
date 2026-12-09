@@ -563,48 +563,119 @@ def author_bunny_animations(arm_obj):
     t_walk.name = "WalkShuffle"
     t_walk.strips.new("WalkShuffle", 1, walk_act).name = "WalkShuffle"
 
-    # 3. BunnySlide (frames 1..25 loop): Low high-speed parkour slide (-Y forward, zero ground clipping!)
+    # 3. BunnySlideEntry (frames 1..10, non-looping): Explosive sprint dive-in into speedster slide
     def set_world_rot_quat(bone_name: str, q: Quaternion):
         arm_obj.pose.bones[bone_name].rotation_euler = zml.world_rot_to_bone_local_euler(arm_obj, bone_name, q)
 
-    slide_act = bpy.data.actions.new("BunnySlide")
-    arm_obj.animation_data.action = slide_act
-    for idx, f in enumerate([1, 7, 13, 19, 25]):
-        ph = 2.0 * math.pi * (idx / 4.0)
-        jostle = math.sin(ph)
+    slide_entry_act = bpy.data.actions.new("BunnySlideEntry")
+    arm_obj.animation_data.action = slide_entry_act
+    entry_poses = [
+        (1, 0.0, 0.0, 0.03, 0.0, 14.0, 6.0, -24.0, 18.0, 0.0, 18.0, 26.0, 12.0, -8.0),
+        (4, 0.0, -0.02, 0.03, -6.0, 14.0, 20.0, -34.0, -24.0, 12.0, 28.0, 38.0, 10.0, -24.0),
+        (7, 0.02, 0.10, -0.09, -24.0, -10.0, 34.0, -46.0, -32.0, 22.0, 26.0, 52.0, 8.0, -42.0),
+        (10, 0.00, 0.14, -0.11, -32.0, -15.0, 42.0, -50.0, -44.0, 26.0, 28.0, 55.0, 6.0, -46.0),
+    ]
+    for f, dx, dy, dz, hip_x, torso_x, head_x, leg_rx, leg_lx, leg_lz, arm_x, arm_flare, forearm_x, ear_x in entry_poses:
         zml.reset_pose_bones(arm_obj)
-        # Drop hips low to ~0.37m while reclined back so sneakers skim cleanly above floor!
-        set_world_loc_delta("Bone_Hips", Vector((0.0, 0.14, -0.25 + 0.012 * jostle)))
-        set_world_rot("Bone_Hips", Vector((1.0, 0.0, 0.0)), -34.0 + 1.5 * jostle)
-        set_world_rot("Bone_Torso", Vector((1.0, 0.0, 0.0)), -16.0)
-        set_world_rot("Bone_Head", Vector((1.0, 0.0, 0.0)), 44.0)
-        # Lead Right leg extended straight forward; Trail Left leg lifted forward + splayed wide!
+        set_world_loc_delta("Bone_Hips", Vector((dx, dy, dz)))
+        set_world_rot("Bone_Hips", Vector((1.0, 0.0, 0.0)), hip_x)
+        set_world_rot("Bone_Torso", Vector((1.0, 0.0, 0.0)), torso_x)
+        set_world_rot("Bone_Head", Vector((1.0, 0.0, 0.0)), head_x)
         set_world_rot_quat(
             "Bone_Leg_R",
-            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-10.0))
-            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-50.0 + 2.0 * jostle)),
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-8.0))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(leg_rx)),
         )
         set_world_rot_quat(
             "Bone_Leg_L",
-            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(28.0))
-            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-42.0 - 2.0 * jostle)),
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(leg_lz))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(leg_lx)),
         )
-        # Arms stretched outward & backward for aerodynamic balance (never hiding face!)
+        # First pitch down (+X) below shoulder/chin, then yaw outward (+Z/-Z)
         set_world_rot_quat(
             "Bone_UpperArm_L",
-            Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(-40.0))
-            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(24.0)),
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(arm_flare))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(arm_x)),
         )
         set_world_rot_quat(
             "Bone_UpperArm_R",
-            Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(40.0))
-            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(24.0)),
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-arm_flare))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(arm_x)),
         )
-        set_world_rot("Bone_Forearm_L", Vector((1.0, 0.0, 0.0)), -12.0)
-        set_world_rot("Bone_Forearm_R", Vector((1.0, 0.0, 0.0)), -12.0)
-        # Bunny ears swept straight back in slipstream
-        set_world_rot("Bone_Ear_L", Vector((1.0, 0.0, 0.0)), -48.0 + 4.0 * jostle)
-        set_world_rot("Bone_Ear_R", Vector((1.0, 0.0, 0.0)), -46.0 - 4.0 * jostle)
+        set_world_rot("Bone_Forearm_L", Vector((1.0, 0.0, 0.0)), forearm_x)
+        set_world_rot("Bone_Forearm_R", Vector((1.0, 0.0, 0.0)), forearm_x)
+        set_world_rot("Bone_Ear_L", Vector((1.0, 0.0, 0.0)), ear_x)
+        set_world_rot("Bone_Ear_R", Vector((1.0, 0.0, 0.0)), ear_x - 3.0)
+        zml.key_all_bones(arm_obj, f)
+    zml.smooth_action_fcurves(slide_entry_act)
+    t_slide_entry = arm_obj.animation_data.nla_tracks.new()
+    t_slide_entry.name = "BunnySlideEntry"
+    t_slide_entry.strips.new("BunnySlideEntry", 1, slide_entry_act).name = "BunnySlideEntry"
+
+    # 4. BunnySlide (frames 1..28 loop): Dynamic multi-frame carving & scissor-kick parkour slide
+    slide_act = bpy.data.actions.new("BunnySlide")
+    arm_obj.animation_data.action = slide_act
+    for f in [1, 5, 9, 13, 17, 21, 25, 28]:
+        ph = 2.0 * math.pi * ((f - 1) / 27.0)
+        carve = math.sin(ph)
+        kick = math.cos(ph)
+        bounce = math.sin(2.0 * ph)
+        zml.reset_pose_bones(arm_obj)
+        # Keep hips high enough (-0.115m delta) that both legs, hands & sneakers clear Z >= 0.02m during carve!
+        set_world_loc_delta("Bone_Hips", Vector((0.055 * carve, 0.14 + 0.025 * kick, -0.115 + 0.025 * bounce)))
+        set_world_rot_quat(
+            "Bone_Hips",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(10.0 * carve))
+            @ Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(11.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-32.0 + 3.0 * bounce)),
+        )
+        set_world_rot_quat(
+            "Bone_Torso",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(11.0 * carve))
+            @ Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(7.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-15.0 + 3.0 * bounce)),
+        )
+        set_world_rot_quat(
+            "Bone_Head",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-14.0 * carve))
+            @ Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(-9.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(42.0 - 3.0 * bounce)),
+        )
+        # Dynamic alternating scissor-kick & bank splay (keeps shoes cleanly above floor)
+        set_world_rot_quat(
+            "Bone_Leg_R",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-10.0 + 12.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-48.0 + 14.0 * kick)),
+        )
+        set_world_rot_quat(
+            "Bone_Leg_L",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(24.0 + 12.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-48.0 - 14.0 * kick)),
+        )
+        # Pitch DOWN (+X positive!) to waist height & yaw WIDE outward (+Z/-Z) for surf balance!
+        set_world_rot_quat(
+            "Bone_UpperArm_L",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(56.0 + 14.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(28.0 + 12.0 * kick)),
+        )
+        set_world_rot_quat(
+            "Bone_UpperArm_R",
+            Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(-56.0 + 14.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(28.0 - 12.0 * kick)),
+        )
+        set_world_rot("Bone_Forearm_L", Vector((1.0, 0.0, 0.0)), 8.0 + 10.0 * kick)
+        set_world_rot("Bone_Forearm_R", Vector((1.0, 0.0, 0.0)), 8.0 - 10.0 * kick)
+        # Out-of-phase slipstream bunny ear flutter
+        set_world_rot_quat(
+            "Bone_Ear_L",
+            Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(-12.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-46.0 + 16.0 * math.sin(ph + 0.6))),
+        )
+        set_world_rot_quat(
+            "Bone_Ear_R",
+            Quaternion(Vector((0.0, 1.0, 0.0)), math.radians(-12.0 * carve))
+            @ Quaternion(Vector((1.0, 0.0, 0.0)), math.radians(-46.0 + 16.0 * math.sin(ph - 0.6))),
+        )
         zml.key_all_bones(arm_obj, f)
     zml.smooth_action_fcurves(slide_act)
     t_slide = arm_obj.animation_data.nla_tracks.new()
@@ -658,7 +729,7 @@ def author_bunny_animations(arm_obj):
     t_sb = arm_obj.animation_data.nla_tracks["AttackSlashBoth"]
     arm_obj.animation_data.action = None
     zml.reset_pose_bones(arm_obj)
-    return t_idle, t_walk, t_slide, t_sr, t_sl, t_sb
+    return t_idle, t_walk, t_slide_entry, t_slide, t_sr, t_sl, t_sb
 
 
 def main():
@@ -702,9 +773,9 @@ def main():
     arm_obj = build_bunny_rig(bz_col, head_objs, ear_objs, torso_obj, torso_extras, legs_objs, leg_extras, arm_objs, arm_extras)
 
     tracks = author_bunny_animations(arm_obj)
-    t_idle, t_walk, t_slide, t_sr, t_sl, t_sb = tracks
+    t_idle, t_walk, t_slide_entry, t_slide, t_sr, t_sl, t_sb = tracks
 
-    for t in (t_walk, t_slide, t_sr, t_sl, t_sb):
+    for t in (t_walk, t_slide_entry, t_slide, t_sr, t_sl, t_sb):
         t.mute = True
     t_idle.mute = False
     scene.frame_set(1)
@@ -713,15 +784,21 @@ def main():
     bv, bp, bt, bmin, bmax = zml.collection_mesh_stats(bz_col)
     print(f"BUNNY_STATS: verts={bv} polys={bp} tris={bt} width={bmax.x-bmin.x:.3f}m depth={bmax.y-bmin.y:.3f}m min_z={bmin.z:.4f}m max_z={bmax.z:.3f}m")
 
-    # Verify BunnySlide ground clearance (none of meshes dipping far under floor)
+    # Verify BunnySlideEntry + BunnySlide ground clearance across all sampled frames
     t_idle.mute = True
-    t_slide.mute = False
-    scene.frame_set(13)
-    bpy.context.view_layer.update()
-    sv, sp, st, smin, smax = zml.collection_mesh_stats(bz_col)
-    print(f"BUNNY_SLIDE_BOUNDS: min_z={smin.z:.4f}m max_z={smax.z:.3f}m")
+    overall_slide_min_z = 999.0
+    overall_slide_max_z = -999.0
+    for tr, frames in [(t_slide_entry, [1, 4, 7, 10]), (t_slide, [1, 5, 9, 13, 17, 21, 25, 28])]:
+        tr.mute = False
+        for fn in frames:
+            scene.frame_set(fn)
+            bpy.context.view_layer.update()
+            _, _, _, fmin, fmax = zml.collection_mesh_stats(bz_col)
+            overall_slide_min_z = min(overall_slide_min_z, fmin.z)
+            overall_slide_max_z = max(overall_slide_max_z, fmax.z)
+        tr.mute = True
+    print(f"BUNNY_SLIDE_FRAME_BOUNDS: overall_min_z={overall_slide_min_z:.4f}m overall_max_z={overall_slide_max_z:.3f}m")
 
-    t_slide.mute = True
     t_idle.mute = False
     scene.frame_set(1)
     bpy.context.view_layer.update()
@@ -734,7 +811,7 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     print(f"SAVED_BLEND: {BLEND_PATH}")
 
-    # Export FBX with ALL 6 NLA tracks enabled
+    # Export FBX with ALL 7 NLA tracks enabled
     arm_obj.animation_data.action = None
     for t in tracks:
         t.mute = False
@@ -747,7 +824,7 @@ def main():
         return
 
     # 1. 4-Angle Turnaround Preview Sheet
-    for t in (t_walk, t_slide, t_sr, t_sl, t_sb):
+    for t in (t_walk, t_slide_entry, t_slide, t_sr, t_sl, t_sb):
         t.mute = True
     t_idle.mute = False
     views = [
@@ -769,11 +846,17 @@ def main():
         v_paths.append(out)
     zml.stitch_grid_2x2(v_paths, "BunnyZombie_PreviewSheet", os.path.join(PREVIEW_DIR, "BunnyZombie_PreviewSheet.png"))
 
-    # 2. Speedster State Strip (Idle -> Sprint Run -> Dedicated Low BunnySlide)
+    # 2. Multi-Frame Speedster Slide Sequence (Dive-In -> Carve Left -> Low Glide -> Carve Right)
+    t_idle.mute = True
     t_walk.mute = True
-    zml.aim_camera(cam_obj, (2.45, -2.20, 1.15), Vector((0.0, -0.05, 0.86)))
+    zml.aim_camera(cam_obj, (2.60, -2.55, 1.22), Vector((0.0, -0.05, 0.88)))
     slide_paths = []
-    for label, track, fnum in [("idle", t_idle, 1), ("run", t_walk, 6), ("slide", t_slide, 13)]:
+    for label, track, fnum in [
+        ("dive_in", t_slide_entry, 4),
+        ("carve_left", t_slide, 8),
+        ("low_glide", t_slide, 15),
+        ("carve_right", t_slide, 22),
+    ]:
         track.mute = False
         scene.frame_set(fnum)
         bpy.context.view_layer.update()

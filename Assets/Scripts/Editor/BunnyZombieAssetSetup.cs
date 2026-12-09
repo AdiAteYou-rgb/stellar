@@ -74,9 +74,11 @@ public static class BunnyZombieAssetSetup
         {
             ModelImporterClipAnimation c = defaults[i];
             discoveredNames.Add(c.name);
-            bool isLoop = c.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0
+            bool isSlideEntry = string.Equals(c.name, "BunnySlideEntry", StringComparison.OrdinalIgnoreCase);
+            bool isLoop = !isSlideEntry && (
+                          c.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0
                        || c.name.IndexOf("Walk", StringComparison.OrdinalIgnoreCase) >= 0
-                       || c.name.IndexOf("Slide", StringComparison.OrdinalIgnoreCase) >= 0;
+                       || string.Equals(c.name, "BunnySlide", StringComparison.OrdinalIgnoreCase));
             c.loopTime = isLoop;
             c.loopPose = isLoop;
             configuredClips.Add(c);
@@ -84,13 +86,14 @@ public static class BunnyZombieAssetSetup
         importer.clipAnimations = configuredClips.ToArray();
         importer.SaveAndReimport();
 
-        AnimationClip idleClip = null, walkClip = null, slideClip = null, slashRClip = null, slashLClip = null, slashBothClip = null;
+        AnimationClip idleClip = null, walkClip = null, slideEntryClip = null, slideClip = null, slashRClip = null, slashLClip = null, slashBothClip = null;
         foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(FbxPath))
         {
             if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__", StringComparison.Ordinal))
             {
                 if (string.Equals(clip.name, "Idle", StringComparison.OrdinalIgnoreCase)) idleClip = clip;
                 else if (string.Equals(clip.name, "WalkShuffle", StringComparison.OrdinalIgnoreCase)) walkClip = clip;
+                else if (string.Equals(clip.name, "BunnySlideEntry", StringComparison.OrdinalIgnoreCase)) slideEntryClip = clip;
                 else if (string.Equals(clip.name, "BunnySlide", StringComparison.OrdinalIgnoreCase)) slideClip = clip;
                 else if (string.Equals(clip.name, "AttackSlashR", StringComparison.OrdinalIgnoreCase)) slashRClip = clip;
                 else if (string.Equals(clip.name, "AttackSlashL", StringComparison.OrdinalIgnoreCase)) slashLClip = clip;
@@ -119,7 +122,8 @@ public static class BunnyZombieAssetSetup
         AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
         AnimatorState sIdle = sm.AddState("Idle", new Vector3(240f, 60f, 0f)); sIdle.motion = idleClip; sm.defaultState = sIdle;
         AnimatorState sWalk = sm.AddState("WalkShuffle", new Vector3(240f, 160f, 0f)); sWalk.motion = walkClip;
-        AnimatorState sSlide = sm.AddState("BunnySlide", new Vector3(240f, 260f, 0f)); sSlide.motion = slideClip;
+        AnimatorState sSlideEntry = sm.AddState("BunnySlideEntry", new Vector3(240f, 250f, 0f)); sSlideEntry.motion = slideEntryClip != null ? slideEntryClip : slideClip;
+        AnimatorState sSlide = sm.AddState("BunnySlide", new Vector3(240f, 340f, 0f)); sSlide.motion = slideClip;
         AnimatorState sSlashR = sm.AddState("AttackSlashR", new Vector3(540f, 40f, 0f)); sSlashR.motion = slashRClip;
         AnimatorState sSlashL = sm.AddState("AttackSlashL", new Vector3(540f, 140f, 0f)); sSlashL.motion = slashLClip;
         AnimatorState sSlashBoth = sm.AddState("AttackSlashBoth", new Vector3(540f, 240f, 0f)); sSlashBoth.motion = slashBothClip;
@@ -127,9 +131,33 @@ public static class BunnyZombieAssetSetup
         var tToWalk = sIdle.AddTransition(sWalk); tToWalk.hasExitTime = false; tToWalk.duration = 0.08f; tToWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsWalking");
         var tToIdle = sWalk.AddTransition(sIdle); tToIdle.hasExitTime = false; tToIdle.duration = 0.12f; tToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWalking");
 
-        var tAnySlide = sm.AddAnyStateTransition(sSlide); tAnySlide.hasExitTime = false; tAnySlide.duration = 0.06f; tAnySlide.canTransitionToSelf = false; tAnySlide.AddCondition(AnimatorConditionMode.If, 0f, "IsSliding");
-        var tSlideToIdle = sSlide.AddTransition(sIdle); tSlideToIdle.hasExitTime = false; tSlideToIdle.duration = 0.12f; tSlideToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSliding"); tSlideToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWalking");
-        var tSlideToWalk = sSlide.AddTransition(sWalk); tSlideToWalk.hasExitTime = false; tSlideToWalk.duration = 0.12f; tSlideToWalk.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSliding"); tSlideToWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsWalking");
+        foreach (AnimatorState src in new[] { sIdle, sWalk, sSlashR, sSlashL, sSlashBoth })
+        {
+            var tToEntry = src.AddTransition(sSlideEntry);
+            tToEntry.hasExitTime = false;
+            tToEntry.duration = 0.05f;
+            tToEntry.AddCondition(AnimatorConditionMode.If, 0f, "IsSliding");
+        }
+        var tEntryToSlide = sSlideEntry.AddTransition(sSlide);
+        tEntryToSlide.hasExitTime = true;
+        tEntryToSlide.exitTime = 0.85f;
+        tEntryToSlide.duration = 0.08f;
+        tEntryToSlide.AddCondition(AnimatorConditionMode.If, 0f, "IsSliding");
+
+        foreach (AnimatorState slideState in new[] { sSlideEntry, sSlide })
+        {
+            var tOutIdle = slideState.AddTransition(sIdle);
+            tOutIdle.hasExitTime = false;
+            tOutIdle.duration = 0.12f;
+            tOutIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSliding");
+            tOutIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsWalking");
+
+            var tOutWalk = slideState.AddTransition(sWalk);
+            tOutWalk.hasExitTime = false;
+            tOutWalk.duration = 0.12f;
+            tOutWalk.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSliding");
+            tOutWalk.AddCondition(AnimatorConditionMode.If, 0f, "IsWalking");
+        }
 
         foreach (var pair in new[] { (sSlashR, "SlashR"), (sSlashL, "SlashL"), (sSlashBoth, "SlashBoth") })
         {
@@ -155,10 +183,15 @@ public static class BunnyZombieAssetSetup
         {
             BunnyUnitAnimator bzAnim = bzRoot.AddComponent<BunnyUnitAnimator>();
 
+            GameObject offsetPivot = new GameObject("ModelOffsetPivot");
+            offsetPivot.transform.SetParent(bzRoot.transform, false);
+            offsetPivot.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            offsetPivot.transform.localRotation = Quaternion.identity;
+
             GameObject modelObj = (GameObject)PrefabUtility.InstantiatePrefab(bzFbx);
             modelObj.name = "BunnyZombieModel";
-            modelObj.transform.SetParent(bzRoot.transform, false);
-            modelObj.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            modelObj.transform.SetParent(offsetPivot.transform, false);
+            modelObj.transform.localPosition = Vector3.zero;
             Quaternion baseRot = modelObj.transform.localRotation;
             int tris = ApplyMaterials(modelObj, mats);
 
@@ -167,7 +200,8 @@ public static class BunnyZombieAssetSetup
             bool rotated180 = false;
             if (!float.IsNaN(eyeZ) && !float.IsNaN(headZ) && eyeZ < headZ)
             {
-                modelObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * baseRot;
+                offsetPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelObj.transform.localRotation = baseRot;
                 rotated180 = true;
             }
 
