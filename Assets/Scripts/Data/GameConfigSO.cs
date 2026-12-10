@@ -145,7 +145,9 @@ public class GameConfigSO : ScriptableObject
             PlantDefinitionSO.CreateDefault(PlantType.Moonflower),
             PlantDefinitionSO.CreateDefault(PlantType.Rose),
             PlantDefinitionSO.CreateDefault(PlantType.Durian),
-            PlantDefinitionSO.CreateDefault(PlantType.BambooCannon)
+            PlantDefinitionSO.CreateDefault(PlantType.BambooCannon),
+            PlantDefinitionSO.CreateDefault(PlantType.FungalHive),
+            PlantDefinitionSO.CreateDefault(PlantType.FungalAssassin)
         };
         zombieDefinitions = new[]
         {

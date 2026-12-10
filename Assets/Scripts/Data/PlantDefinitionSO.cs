@@ -107,6 +107,50 @@ public class PlantDefinitionSO : UnitDefinitionSO
                 def.secondaryHitscanConfig = new HitscanAttackConfig("Bamboo Mortar", true, 60f);
                 break;
 
+            case PlantType.FungalHive:
+                def.name = "FungalHiveData";
+                def.displayName = "Nightcap Hive [5]";
+                def.cost = 150;
+                def.cooldown = 20.0f;
+                def.maxHealth2D = 140;
+                def.maxArenaHP = 135;
+                def.arenaSpeedMultiplier = 0.0f;
+                def.buttonReadyTint = new Color(0.28f, 0.92f, 0.96f);
+                def.actionInterval2D = 30.0f;
+                def.burstRadius = 4.2f;
+                def.primaryAbilityTitle = "Poison Spore Cloud [LMB]\n12 + 8/0.75s AoE";
+                def.primaryAbilityDamage = 12;
+                def.primaryAbilityCooldown = 2.4f;
+                def.secondaryAbilityTitle = "Spawn Shadowcap [RMB/E]\n30s Recharge";
+                def.secondaryAbilityDamage = 0;
+                def.secondaryAbilityCooldown = 30.0f;
+                def.arenaAbilityHint = "[L-Click] Lingering Poison Spore Cloud (Short-Range AoE)  •  [R-Click / E] Spawn Shadowcap & Control (30s Recharge)";
+                def.primaryHitscanConfig = new HitscanAttackConfig();
+                def.secondaryHitscanConfig = new HitscanAttackConfig();
+                break;
+
+            case PlantType.FungalAssassin:
+                def.name = "FungalAssassinData";
+                def.displayName = "Shadowcap";
+                def.cost = 150;
+                def.cooldown = 30.0f;
+                def.maxHealth2D = 90;
+                def.maxArenaHP = 85;
+                def.arenaSpeedMultiplier = 1.28f;
+                def.buttonReadyTint = new Color(0.55f, 0.35f, 0.96f);
+                def.burstRadius = 4.4f;
+                def.stunDuration = 0.50f;
+                def.primaryAbilityTitle = "Sickle 4-Hit [LMB]\nL → R → 2× Heavy";
+                def.primaryAbilityDamage = 18;
+                def.primaryAbilityCooldown = 0.36f;
+                def.secondaryAbilityTitle = "Shadow Burrow [RMB/E]\nInvuln → Ambush (38 DMG)";
+                def.secondaryAbilityDamage = 38;
+                def.secondaryAbilityCooldown = 6.0f;
+                def.arenaAbilityHint = "[L-Click] 4-Hit Sickle Combo (L -> R -> 2x Top-Down)  •  [R-Click / E] Burrow (Invulnerable+Fast), Press Again to Ambush Lunge (38 DMG)";
+                def.primaryHitscanConfig = new HitscanAttackConfig();
+                def.secondaryHitscanConfig = new HitscanAttackConfig();
+                break;
+
             case PlantType.Durian:
             default:
                 def.name = "DurianData";

@@ -79,6 +79,7 @@ public class MatchEconomyController : MonoBehaviour
             case PlantType.Rose: return grid.roseCost;
             case PlantType.Durian: return grid.durianCost;
             case PlantType.BambooCannon: return grid.bambooCannonCost;
+            case PlantType.FungalHive: return grid.fungalHiveCost;
             default: return grid.GetPlantDefinition(type).cost;
         }
     }
@@ -92,6 +93,7 @@ public class MatchEconomyController : MonoBehaviour
             case PlantType.Rose: return grid.roseCooldown;
             case PlantType.Durian: return grid.durianCooldown;
             case PlantType.BambooCannon: return grid.bambooCannonCooldown;
+            case PlantType.FungalHive: return grid.fungalHiveCooldown;
             default: return grid.GetPlantDefinition(type).cooldown;
         }
     }

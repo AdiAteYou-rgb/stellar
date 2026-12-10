@@ -6,16 +6,18 @@ public enum PlantType
     Rose = 1,
     Roze = 1, // Backwards-compatible alias for existing references
     Durian = 2,
-    BambooCannon = 3
+    BambooCannon = 3,
+    FungalHive = 4,
+    FungalAssassin = 5
 }
 
 /// <summary>
 /// Base plant component placed on a tile of the 5x8 wall grid.
-/// Concrete plant behaviors are implemented polymorphically by MoonflowerPlant, RosePlant, DurianPlant, and BambooCannonPlant.
+/// Concrete plant behaviors are implemented polymorphically by MoonflowerPlant, RosePlant, DurianPlant, BambooCannonPlant, and FungalHivePlant.
 /// </summary>
 public class PlaceholderPlant : GridUnitBase
 {
-    public const int PlantTypeCount = 4;
+    public const int PlantTypeCount = 5;
 
     [Header("Plant Identity & Coordinates")]
     public PlantType plantType = PlantType.Moonflower;

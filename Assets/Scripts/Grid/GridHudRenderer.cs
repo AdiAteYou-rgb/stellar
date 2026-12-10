@@ -59,18 +59,18 @@ public class GridHudRenderer : MonoBehaviour
         {
             if (dualMode)
             {
-                return new Rect(padX, (126f + index * 64f) * sy, innerW, 58f * sy);
+                return new Rect(padX, (122f + index * 54f) * sy, innerW, 49f * sy);
             }
-            return new Rect(padX, (164f + index * 78f) * sy, innerW, 68f * sy);
+            return new Rect(padX, (160f + index * 72f) * sy, innerW, 64f * sy);
         }
 
         public Rect GetZombieButtonRect(int index)
         {
             if (dualMode)
             {
-                return new Rect(padX, (386f + index * 64f) * sy, innerW, 58f * sy);
+                return new Rect(padX, (402f + index * 54f) * sy, innerW, 49f * sy);
             }
-            return new Rect(padX, (164f + index * 78f) * sy, innerW, 68f * sy);
+            return new Rect(padX, (160f + index * 72f) * sy, innerW, 64f * sy);
         }
     }
 
@@ -207,6 +207,7 @@ public class GridHudRenderer : MonoBehaviour
             DrawPlantSeedButton(layout, 1, PlantType.Rose, "Rose [2]", grid.roseCost, new Color(1.0f, 0.4f, 0.5f));
             DrawPlantSeedButton(layout, 2, PlantType.Durian, "Durian [3]", grid.durianCost, new Color(0.9f, 0.78f, 0.3f));
             DrawPlantSeedButton(layout, 3, PlantType.BambooCannon, "Bamboo [4] (2x1)", grid.bambooCannonCost, new Color(0.45f, 0.92f, 0.35f));
+            DrawPlantSeedButton(layout, 4, PlantType.FungalHive, "Nightcap [5]", grid.fungalHiveCost, new Color(0.28f, 0.92f, 0.96f));
         }
 
         if (grid.canPlaceZombies)
@@ -216,10 +217,22 @@ public class GridHudRenderer : MonoBehaviour
             GUI.backgroundColor = new Color(0.24f, 0.10f, 0.28f, 0.95f);
             GUI.Box(layout.brainBankRect, $"BRAINS\n{grid.currentBrains}", s_BankStyle);
 
-            DrawZombieSeedButton(layout, 0, ZombieType.Normal, "Zombie [5]", grid.zombieCost, new Color(0.68f, 0.42f, 0.88f));
-            DrawZombieSeedButton(layout, 1, ZombieType.Buckethead, "Buckethead [6]", grid.bucketheadCost, new Color(0.62f, 0.72f, 0.84f));
-            DrawZombieSeedButton(layout, 2, ZombieType.Bunny, "Bunny Speed [7]", grid.bunnyCost, new Color(0.22f, 0.86f, 0.84f));
-            DrawZombieSeedButton(layout, 3, ZombieType.Hazmat, "Hazmat [8]", grid.hazmatCost, new Color(0.55f, 0.95f, 0.25f));
+            DrawZombieSeedButton(layout, 0, ZombieType.Normal, "Zombie [6]", grid.zombieCost, new Color(0.68f, 0.42f, 0.88f));
+            DrawZombieSeedButton(layout, 1, ZombieType.Buckethead, "Buckethead [7]", grid.bucketheadCost, new Color(0.62f, 0.72f, 0.84f));
+            DrawZombieSeedButton(layout, 2, ZombieType.Bunny, "Bunny Speed [8]", grid.bunnyCost, new Color(0.22f, 0.86f, 0.84f));
+            DrawZombieSeedButton(layout, 3, ZombieType.Hazmat, "Hazmat [9]", grid.hazmatCost, new Color(0.55f, 0.95f, 0.25f));
+        }
+
+        if (grid.ActiveTargetingHive != null)
+        {
+            float bw = 540f * layout.uiScale;
+            float bh = 44f * layout.uiScale;
+            GUI.backgroundColor = new Color(0.06f, 0.16f, 0.24f, 0.94f);
+            s_TimerStyle.normal.textColor = new Color(0.25f, 0.96f, 1.0f);
+            s_TimerStyle.fontSize = Mathf.Max(11, Mathf.RoundToInt(14f * layout.uiScale));
+            GUI.Box(new Rect((Screen.width - bw) * 0.5f, 14f * layout.sy, bw, bh),
+                "NIGHTCAP HIVE LOCKED — CLICK ANY ZOMBIE ON BOARD TO AMBUSH!  [Right-Click / ESC Cancel]",
+                s_TimerStyle);
         }
 
         GUI.backgroundColor = prevBg;

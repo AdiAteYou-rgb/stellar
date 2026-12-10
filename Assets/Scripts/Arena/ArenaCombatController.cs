@@ -128,6 +128,20 @@ public class ArenaCombatController : MonoBehaviour
     private bool bambooReloadSfxPlayed = false;
     private GameObject localBambooCannonPovVisual;
 
+    // Fungal Plant (Nightcap Hive & Shadowcap Assassin) states
+    private bool isControllingMotherAssassin = false;
+    private int motherHiveSavedHP = 135;
+    private Vector3 motherHiveArenaPos;
+    private GameObject burrowedMotherPropObj;
+    private bool isAssassinBurrowedLocal = false;
+    private float assassinBurrowTimer = 0f;
+    private const float AssassinBurrowDuration = 4.0f;
+    private const float AssassinBurrowCooldown = 6.0f;
+    private GameObject localFungalHandsPovVisual;
+    private FungalAssassinHandsPovController localFungalHandsController;
+    private int assassinSlashComboStep = 0;
+    private float assassinSlashComboResetTimer = 0f;
+
     private bool arenaResolving = false;
     private bool arenaZombieWon = false;
     private float arenaResolveTimer = 0f;
@@ -462,6 +476,11 @@ public class ArenaCombatController : MonoBehaviour
             isFeralLunging = isFeralLungingLocal,
             feralLungeTimer = feralLungeTimer,
             feralLungeDuration = grid.feralLungeDuration,
+            isAssassinForm = !isZombie && (activePlant == PlantType.FungalAssassin || isControllingMotherAssassin),
+            isAssassinBurrowed = isAssassinBurrowedLocal,
+            assassinBurrowTimer = assassinBurrowTimer,
+            assassinBurrowDuration = AssassinBurrowDuration,
+            isControllingMotherAssassin = isControllingMotherAssassin,
             arenaResolving = arenaResolving,
             arenaZombieWon = arenaZombieWon,
             lowHpSeverity = lowHealthEffect.VignetteSeverity,
@@ -510,7 +529,11 @@ public class ArenaCombatController : MonoBehaviour
             ? grid.moonflowerBurstCooldown
             : ((!isZombie && activePlant == PlantType.BambooCannon)
                 ? grid.bambooMortarCooldown
-                : ((isZombie && activeZombie == ZombieType.Hazmat) ? grid.hazmatSludgeCooldown : 5.0f));
+                : ((!isZombie && activePlant == PlantType.FungalHive)
+                    ? 30.0f
+                    : ((!isZombie && activePlant == PlantType.FungalAssassin)
+                        ? AssassinBurrowCooldown
+                        : ((isZombie && activeZombie == ZombieType.Hazmat) ? grid.hazmatSludgeCooldown : 5.0f))));
 
         hazmatGunRecoilTimer = 0f;
         isChargingHazmatBioLocal = false;
@@ -520,6 +543,15 @@ public class ArenaCombatController : MonoBehaviour
         bambooCannonLastShotWasMortar = false;
         bambooReloadSfxPlayed = false;
         localBambooCannonPovVisual = null;
+        isControllingMotherAssassin = false;
+        motherHiveSavedHP = plantDef != null ? plantDef.maxArenaHP : 135;
+        if (burrowedMotherPropObj != null) { Destroy(burrowedMotherPropObj); burrowedMotherPropObj = null; }
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
+        if (localFungalHandsPovVisual != null) { Destroy(localFungalHandsPovVisual); localFungalHandsPovVisual = null; }
+        localFungalHandsController = null;
+        assassinSlashComboStep = 0;
+        assassinSlashComboResetTimer = 0f;
         isChargingRoseThorn = false;
         roseThornChargeTimer = 0f;
         isDurianRollingLocal = false;
@@ -562,6 +594,20 @@ public class ArenaCombatController : MonoBehaviour
             Destroy(localDurianShadowVisual);
             localDurianShadowVisual = null;
         }
+        if (burrowedMotherPropObj != null)
+        {
+            Destroy(burrowedMotherPropObj);
+            burrowedMotherPropObj = null;
+        }
+        if (localFungalHandsPovVisual != null)
+        {
+            Destroy(localFungalHandsPovVisual);
+            localFungalHandsPovVisual = null;
+        }
+        localFungalHandsController = null;
+        isControllingMotherAssassin = false;
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
 
         BuildOrShow3DArenaEnvironment();
         UpdateRemoteWorldHPBarScale();
@@ -645,12 +691,15 @@ public class ArenaCombatController : MonoBehaviour
 
         if (arenaZombieWon)
         {
-            PlaceholderPlant slotPlant = grid.GetPlacedPlantAt(clashingPlantRow, clashingPlantCol);
-            if (slotPlant != null)
+            if (clashingPlantType != PlantType.FungalAssassin || clashingPlant != null)
             {
-                grid.ClearPlantSlot(clashingPlantRow, clashingPlantCol, slotPlant);
-                slotPlant.gameObject.SetActive(false);
-                Destroy(slotPlant.gameObject);
+                PlaceholderPlant slotPlant = grid.GetPlacedPlantAt(clashingPlantRow, clashingPlantCol);
+                if (slotPlant != null)
+                {
+                    grid.ClearPlantSlot(clashingPlantRow, clashingPlantCol, slotPlant);
+                    slotPlant.gameObject.SetActive(false);
+                    Destroy(slotPlant.gameObject);
+                }
             }
             if (clashingPlant != null)
             {
@@ -732,6 +781,20 @@ public class ArenaCombatController : MonoBehaviour
             Destroy(localDurianShadowVisual);
             localDurianShadowVisual = null;
         }
+        if (burrowedMotherPropObj != null)
+        {
+            Destroy(burrowedMotherPropObj);
+            burrowedMotherPropObj = null;
+        }
+        if (localFungalHandsPovVisual != null)
+        {
+            Destroy(localFungalHandsPovVisual);
+            localFungalHandsPovVisual = null;
+        }
+        localFungalHandsController = null;
+        isControllingMotherAssassin = false;
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
 
         if (arena3DRoot != null)
         {
@@ -1114,6 +1177,14 @@ public class ArenaCombatController : MonoBehaviour
     {
         if (!isIn3DArena || arenaResolving || grid == null) return;
 
+        bool localIsZombie = grid.GetEffectiveLocalRole() == MultiplayerMenuManager.PlayerRole.Zombie;
+        if (!localIsZombie && isAssassinBurrowedLocal)
+        {
+            arenaHitIndicatorTimer = 0.7f;
+            arenaLastHitLabel = "🌑 DODGED UNDERGROUND (INVULNERABLE)!";
+            return;
+        }
+
         if (isBucketParryingLocal)
         {
             TriggerLocalBucketParrySuccess(damage);
@@ -1133,14 +1204,18 @@ public class ArenaCombatController : MonoBehaviour
 
         if (localArenaCurrentHP <= 0)
         {
-            bool localIsZombie = grid.GetEffectiveLocalRole() == MultiplayerMenuManager.PlayerRole.Zombie;
+            if (!localIsZombie && isControllingMotherAssassin)
+            {
+                ReturnControlFromAssassinToMotherHive();
+                return;
+            }
             ResolveArena(zombieWon: !localIsZombie, notifyNetwork: true);
         }
     }
 
     public void ApplyRemoteArenaKnockback(Vector3 knockbackVel)
     {
-        if (!isIn3DArena || arenaResolving || isBucketParryingLocal || grid == null) return;
+        if (!isIn3DArena || arenaResolving || isBucketParryingLocal || isAssassinBurrowedLocal || grid == null) return;
 
         PlayerController pc = grid.GetPrimaryPlayerController();
         if (pc != null)
@@ -1522,6 +1597,36 @@ public class ArenaCombatController : MonoBehaviour
             }
         }
 
+        if (assassinSlashComboResetTimer > 0f)
+        {
+            assassinSlashComboResetTimer = Mathf.Max(0f, assassinSlashComboResetTimer - Time.deltaTime);
+            if (assassinSlashComboResetTimer <= 0f)
+            {
+                assassinSlashComboStep = 0;
+            }
+        }
+
+        bool showAssassinHands = !isZombie && (activePlant == PlantType.FungalAssassin || isControllingMotherAssassin);
+        if (showAssassinHands && cam != null)
+        {
+            if (localFungalHandsPovVisual == null && arena3DRoot != null)
+            {
+                localFungalHandsPovVisual = FungalAssassinHandsPovController.CreateVisual(arena3DRoot.transform);
+                localFungalHandsController = localFungalHandsPovVisual != null ? localFungalHandsPovVisual.GetComponent<FungalAssassinHandsPovController>() : null;
+            }
+            if (localFungalHandsController != null)
+            {
+                localFungalHandsController.BindCamera(cam.transform);
+                localFungalHandsController.SetBurrowed(isAssassinBurrowedLocal);
+            }
+        }
+        else if (!showAssassinHands && localFungalHandsPovVisual != null)
+        {
+            Destroy(localFungalHandsPovVisual);
+            localFungalHandsPovVisual = null;
+            localFungalHandsController = null;
+        }
+
         if (pc.IsImmobilized)
         {
             CancelAllActiveArenaAbilities(pc);
@@ -1543,6 +1648,20 @@ public class ArenaCombatController : MonoBehaviour
 
     private bool TickActiveAbilityStates(PlayerController pc, Camera cam, ZombieType activeZombie)
     {
+        if (isAssassinBurrowedLocal)
+        {
+            assassinBurrowTimer -= Time.deltaTime;
+            pc.characterSpeedMultiplier = 1.68f;
+            pc.externalCameraHeightOffset = -0.82f;
+
+            bool wantAmbush = (Input.GetMouseButtonDown(1) && Cursor.lockState == CursorLockMode.Locked) || Input.GetKeyDown(KeyCode.E);
+            if (wantAmbush || assassinBurrowTimer <= 0f)
+            {
+                TriggerAssassinAmbushLunge(pc);
+            }
+            return true;
+        }
+
         if (isBucketParryingLocal)
         {
             bucketParryTimer -= Time.deltaTime;
@@ -1845,6 +1964,28 @@ public class ArenaCombatController : MonoBehaviour
                     FireBambooSlug(pc);
                 }
             }
+            else if (activePlant == PlantType.FungalAssassin || isControllingMotherAssassin)
+            {
+                if ((rightClick || keyE) && arenaSecondaryCooldownTimer <= 0f && !isAssassinBurrowedLocal)
+                {
+                    StartAssassinBurrow(pc);
+                }
+                else if (leftClick && arenaAbilityCooldownTimer <= 0f && !isAssassinBurrowedLocal)
+                {
+                    PerformAssassinMeleeSlash(pc);
+                }
+            }
+            else if (activePlant == PlantType.FungalHive && !isControllingMotherAssassin)
+            {
+                if ((rightClick || keyE) && arenaSecondaryCooldownTimer <= 0f)
+                {
+                    TriggerMotherSpawnAssassin(pc);
+                }
+                else if (leftClick && arenaAbilityCooldownTimer <= 0f)
+                {
+                    TriggerMotherSporeCloud(pc);
+                }
+            }
         }
     }
 
@@ -1923,6 +2064,253 @@ public class ArenaCombatController : MonoBehaviour
 
         StopBunnySlide(pc);
         StopFeralLunge(pc);
+
+        if (isAssassinBurrowedLocal)
+        {
+            isAssassinBurrowedLocal = false;
+            assassinBurrowTimer = 0f;
+            if (pc != null)
+            {
+                pc.externalCameraHeightOffset = 0f;
+                bool isZombieRole = grid != null && grid.GetEffectiveLocalRole() == MultiplayerMenuManager.PlayerRole.Zombie;
+                if (!isZombieRole)
+                {
+                    PlantType ap = (clashingPlant != null) ? clashingPlant.plantType : clashingPlantType;
+                    if (ap == PlantType.FungalAssassin || isControllingMotherAssassin) pc.characterSpeedMultiplier = 1.28f;
+                }
+            }
+        }
+    }
+
+    private void StartAssassinBurrow(PlayerController pc)
+    {
+        isAssassinBurrowedLocal = true;
+        assassinBurrowTimer = AssassinBurrowDuration;
+        if (pc != null)
+        {
+            pc.characterSpeedMultiplier = 1.68f;
+            pc.externalCameraHeightOffset = -0.82f;
+        }
+        ArenaSfxPlayer.PlayFungalBurrowDive();
+        if (arena3DRoot != null && pc != null)
+        {
+            ArenaVfxFactory.SpawnMoonExplosion(arena3DRoot.transform, pc.transform.position - Vector3.up * 0.8f);
+        }
+        arenaHitIndicatorTimer = 0.9f;
+        arenaLastHitLabel = "🌑 SHADOW BURROWED — INVULNERABLE + SPEED! [RMB/E] AMBUSH!";
+    }
+
+    private void TriggerAssassinAmbushLunge(PlayerController pc)
+    {
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
+        arenaSecondaryCooldownTimer = AssassinBurrowCooldown;
+        arenaSecondaryMaxCooldown = AssassinBurrowCooldown;
+        arenaAbilityCooldownTimer = 0.28f;
+
+        if (pc != null)
+        {
+            pc.externalCameraHeightOffset = 0f;
+            pc.characterSpeedMultiplier = 1.28f;
+            Vector3 fwd = new Vector3(pc.transform.forward.x, 0f, pc.transform.forward.z).normalized;
+            pc.ApplyKnockback(fwd * 10.5f, 3.8f);
+        }
+
+        localFungalHandsController?.TriggerAmbushLunge();
+        ArenaSfxPlayer.PlayFungalAmbushErupt();
+
+        if (arena3DRoot != null && pc != null)
+        {
+            ArenaVfxFactory.SpawnMoonExplosion(arena3DRoot.transform, pc.transform.position + pc.transform.forward * 0.6f);
+        }
+
+        if (remoteArenaAvatar != null && pc != null)
+        {
+            float d = Vector3.Distance(
+                new Vector3(pc.transform.position.x, 0f, pc.transform.position.z),
+                new Vector3(remoteArenaAvatar.transform.position.x, 0f, remoteArenaAvatar.transform.position.z));
+            if (d <= 4.4f)
+            {
+                DealDamageToOpponent(38, "SHADOWCAP AMBUSH ERUPTION! (38 DMG + STAGGER)", 0.50f);
+            }
+            else
+            {
+                arenaHitIndicatorTimer = 0.7f;
+                arenaLastHitLabel = "🌑 AMBUSH LUNGE!";
+            }
+        }
+    }
+
+    private void PerformAssassinMeleeSlash(PlayerController pc)
+    {
+        assassinSlashComboStep = (assassinSlashComboStep % 4) + 1;
+        int step = assassinSlashComboStep;
+        assassinSlashComboResetTimer = (step == 4) ? 0f : 1.85f;
+        if (step == 4)
+        {
+            assassinSlashComboStep = 0;
+        }
+
+        float cd = (step <= 2) ? 0.36f : (step == 3 ? 0.42f : 0.95f);
+        int dmg = (step <= 2) ? 18 : (step == 3 ? 24 : 28);
+        string tag = step == 1 ? "LEFT SICKLE SLASH" : (step == 2 ? "RIGHT SICKLE SLASH" : (step == 3 ? "TOP-DOWN REND #1" : "TOP-DOWN HEAVY FINISHER"));
+
+        arenaAbilityCooldownTimer = cd;
+        arenaPrimaryMaxCooldown = cd;
+
+        if (step <= 2) ArenaSfxPlayer.PlayFungalSlash();
+        else ArenaSfxPlayer.PlayFungalSlashHeavy();
+
+        localFungalHandsController?.TriggerSlash(step);
+
+        Camera cam = grid.GetTargetCamera();
+        if (cam == null) return;
+
+        Vector3 slashCenter = cam.transform.position + cam.transform.forward * 1.15f;
+        ArenaVfxFactory.SpawnSlashEffect(
+            arena3DRoot != null ? arena3DRoot.transform : null,
+            slashCenter,
+            cam.transform.rotation,
+            followTarget: cam.transform,
+            localOffset: new Vector3(0f, 0f, 1.15f),
+            comboStep: step <= 2 ? step : 3,
+            lifetimeScale: 0.72f);
+
+        if (CheckMeleeOrConeHitOpponent(pc, cam, 0.90f, 3.85f, 64f))
+        {
+            DealDamageToOpponent(dmg, $"{tag} ({dmg} DMG)!", 0f);
+        }
+    }
+
+    private void TriggerMotherSporeCloud(PlayerController pc)
+    {
+        if (pc == null || arena3DRoot == null) return;
+
+        arenaAbilityCooldownTimer = 2.4f;
+        arenaPrimaryMaxCooldown = 2.4f;
+        ArenaSfxPlayer.PlayFungalSporeCloud();
+
+        Vector3 cloudCenter = new Vector3(pc.transform.position.x, 0.05f, pc.transform.position.z);
+        FungalSporeCloudFx.Spawn(
+            arena3DRoot.transform,
+            cloudCenter,
+            remoteArenaAvatar != null ? remoteArenaAvatar.transform : null,
+            tickDmg =>
+            {
+                if (!isIn3DArena || arenaResolving || remoteArenaAvatar == null) return;
+                DealDamageToOpponent(tickDmg, $"POISON SPORE CLOUD ({tickDmg} DMG)", 0f);
+            },
+            radius: 4.2f,
+            duration: 4.5f,
+            tickInterval: 0.75f,
+            tickDamage: 8);
+
+        if (IsOpponentWithinHorizontalRange(pc, 4.6f, 2.8f))
+        {
+            DealDamageToOpponent(12, "SPORE BURST + POISON CLOUD (12 DMG)!", 0f);
+        }
+        else
+        {
+            arenaHitIndicatorTimer = 0.8f;
+            arenaLastHitLabel = "☁ POISON SPORE CLOUD RELEASED!";
+        }
+    }
+
+    private void TriggerMotherSpawnAssassin(PlayerController pc)
+    {
+        if (pc == null || arena3DRoot == null) return;
+
+        motherHiveSavedHP = Mathf.Max(1, localArenaCurrentHP);
+        motherHiveArenaPos = pc.transform.position;
+
+        if (burrowedMotherPropObj != null)
+        {
+            Destroy(burrowedMotherPropObj);
+            burrowedMotherPropObj = null;
+        }
+
+        Vector3 lookDir = remoteArenaAvatar != null ? (remoteArenaAvatar.transform.position - motherHiveArenaPos) : Vector3.forward;
+        lookDir.y = 0f;
+        Quaternion rot = lookDir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(lookDir.normalized, Vector3.up) : Quaternion.identity;
+
+        burrowedMotherPropObj = ArenaModelFactory.Create3DPlantModel(PlantType.FungalHive, "BurrowedMotherHiveProp", grid.GameConfig);
+        if (burrowedMotherPropObj != null)
+        {
+            burrowedMotherPropObj.transform.SetParent(arena3DRoot.transform, false);
+            burrowedMotherPropObj.transform.SetPositionAndRotation(motherHiveArenaPos, rot);
+            FungalHiveUnitAnimator hiveAnim = burrowedMotherPropObj.GetComponent<FungalHiveUnitAnimator>();
+            hiveAnim?.SetBurrowedCapOnly(true, instant: true);
+        }
+
+        ArenaSfxPlayer.PlayFungalBurrowLaunch();
+        ArenaSfxPlayer.PlayFungalMotherSwitch();
+        ArenaVfxFactory.SpawnMoonExplosion(arena3DRoot.transform, motherHiveArenaPos + lookDir.normalized * 1.15f);
+
+        isControllingMotherAssassin = true;
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
+        assassinSlashComboStep = 0;
+
+        PlantDefinitionSO assDef = grid.GetPlantDefinition(PlantType.FungalAssassin);
+        localArenaMaxHP = assDef != null ? assDef.maxArenaHP : 85;
+        localArenaCurrentHP = localArenaMaxHP;
+        pc.characterSpeedMultiplier = assDef != null ? assDef.arenaSpeedMultiplier : 1.28f;
+        pc.externalCameraHeightOffset = 0f;
+
+        Vector3 spawnFwdPos = motherHiveArenaPos + (lookDir.sqrMagnitude > 0.01f ? lookDir.normalized : Vector3.forward) * 1.35f;
+        spawnFwdPos.x = Mathf.Clamp(spawnFwdPos.x, -20f, 20f);
+        spawnFwdPos.z = Mathf.Clamp(spawnFwdPos.z, -46f, -6f);
+        pc.TeleportInArena(spawnFwdPos, rot);
+
+        arenaAbilityCooldownTimer = 0.25f;
+        arenaSecondaryCooldownTimer = 0f;
+        arenaSecondaryMaxCooldown = AssassinBurrowCooldown;
+        arenaHitIndicatorTimer = 1.6f;
+        arenaLastHitLabel = "🍄 SPAWNED SHADOWCAP! (MOTHER HIVE BURROWED)";
+    }
+
+    private void ReturnControlFromAssassinToMotherHive()
+    {
+        PlayerController pc = grid != null ? grid.GetPrimaryPlayerController() : null;
+        isControllingMotherAssassin = false;
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
+        assassinSlashComboStep = 0;
+
+        if (burrowedMotherPropObj != null)
+        {
+            Destroy(burrowedMotherPropObj);
+            burrowedMotherPropObj = null;
+        }
+        if (localFungalHandsPovVisual != null)
+        {
+            Destroy(localFungalHandsPovVisual);
+            localFungalHandsPovVisual = null;
+        }
+        localFungalHandsController = null;
+
+        ArenaSfxPlayer.PlayFungalMotherSwitch();
+        lowHealthEffect.Reset();
+
+        PlantDefinitionSO hiveDef = grid != null ? grid.GetPlantDefinition(PlantType.FungalHive) : null;
+        localArenaMaxHP = hiveDef != null ? hiveDef.maxArenaHP : 135;
+        localArenaCurrentHP = Mathf.Clamp(motherHiveSavedHP, 1, localArenaMaxHP);
+
+        if (pc != null)
+        {
+            pc.characterSpeedMultiplier = 0.0f;
+            pc.externalCameraHeightOffset = 0f;
+            Vector3 lookDir = remoteArenaAvatar != null ? (remoteArenaAvatar.transform.position - motherHiveArenaPos) : Vector3.forward;
+            lookDir.y = 0f;
+            Quaternion rot = lookDir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(lookDir.normalized, Vector3.up) : Quaternion.identity;
+            pc.TeleportInArena(motherHiveArenaPos, rot);
+        }
+
+        arenaAbilityCooldownTimer = 0.4f;
+        arenaSecondaryCooldownTimer = 30.0f;
+        arenaSecondaryMaxCooldown = 30.0f;
+        arenaHitIndicatorTimer = 2.2f;
+        arenaLastHitLabel = "SHADOWCAP FALLEN — RETURNED TO MOTHER HIVE! (30s RECHARGE)";
     }
 
     private void StartBucketheadParry(PlayerController pc)
@@ -2057,6 +2445,20 @@ public class ArenaCombatController : MonoBehaviour
             Destroy(localDurianShadowVisual);
             localDurianShadowVisual = null;
         }
+        if (burrowedMotherPropObj != null)
+        {
+            Destroy(burrowedMotherPropObj);
+            burrowedMotherPropObj = null;
+        }
+        if (localFungalHandsPovVisual != null)
+        {
+            Destroy(localFungalHandsPovVisual);
+            localFungalHandsPovVisual = null;
+        }
+        localFungalHandsController = null;
+        isControllingMotherAssassin = false;
+        isAssassinBurrowedLocal = false;
+        assassinBurrowTimer = 0f;
 
         localDurianShadowVisual = ArenaModelFactory.Create3DPlantModel(PlantType.Durian, "LocalDurianShadow", grid.GameConfig);
         localDurianShadowVisual.transform.SetParent(pc.transform, false);

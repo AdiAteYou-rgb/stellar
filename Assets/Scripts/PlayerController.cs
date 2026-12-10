@@ -71,6 +71,8 @@ public class PlayerController : MonoBehaviour
     private float cameraPitch = 0f;
     private float currentRollTilt = 0f;
     private float currentSlideCameraDip = 0f;
+    [HideInInspector] public float externalCameraHeightOffset = 0f;
+    private float currentExternalCameraDip = 0f;
     private float durianRollAngleDeg = 0f;
     private float durianRollBlend = 0f;
     private float currentDurianRollDip = 0f;
@@ -121,6 +123,8 @@ public class PlayerController : MonoBehaviour
         cameraPitch = 0f;
         currentRollTilt = 0f;
         currentSlideCameraDip = 0f;
+        externalCameraHeightOffset = 0f;
+        currentExternalCameraDip = 0f;
         immobilizedTimer = 0f;
         isDurianRolling = false;
         isBunnySliding = false;
@@ -164,6 +168,8 @@ public class PlayerController : MonoBehaviour
         parrySpeedBonusTimer = 0f;
         characterSpeedMultiplier = 1.0f;
         characterBaseFovBonus = 0f;
+        externalCameraHeightOffset = 0f;
+        currentExternalCameraDip = 0f;
 
         if (controller != null)
         {
@@ -180,6 +186,16 @@ public class PlayerController : MonoBehaviour
             mr.enabled = false;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
+    }
+
+    public void TeleportInArena(Vector3 worldPos, Quaternion worldRot)
+    {
+        if (controller == null) controller = GetComponent<CharacterController>();
+        if (controller != null) controller.enabled = false;
+        transform.SetPositionAndRotation(worldPos, worldRot);
+        if (controller != null) controller.enabled = true;
+        playerVelocity = Vector3.zero;
+        externalKnockbackVelocity = Vector3.zero;
     }
 
     public void Immobilize(float duration)
@@ -448,8 +464,8 @@ public class PlayerController : MonoBehaviour
             currentSpeed *= landingSpeedMultiplier;
         }
 
-        // Handle Jumping (Spacebar) - disabled while immobilized, rolling, sliding, lunging, or tank-blocking
-        if (!IsImmobilized && !isDurianRolling && !isBunnySliding && !isFeralLunging && !isBucketParrying && (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump")) && groundedPlayer)
+        // Handle Jumping (Spacebar) - disabled while immobilized, immobile (speed 0), rolling, sliding, lunging, or tank-blocking
+        if (!IsImmobilized && characterSpeedMultiplier > 0.001f && !isDurianRolling && !isBunnySliding && !isFeralLunging && !isBucketParrying && (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump")) && groundedPlayer)
         {
             playerVelocity.y = Mathf.Sqrt(jumpHeight * -2.0f * gravityValue);
         }
@@ -520,11 +536,12 @@ public class PlayerController : MonoBehaviour
 
             float targetSlideDip = isBunnySliding ? -0.46f : (isBucketParrying ? -0.48f : (isFeralLunging ? -0.18f : 0f));
             currentSlideCameraDip = Mathf.Lerp(currentSlideCameraDip, targetSlideDip, Time.deltaTime * 14.0f);
+            currentExternalCameraDip = Mathf.Lerp(currentExternalCameraDip, externalCameraHeightOffset, Time.deltaTime * 14.0f);
 
             float lungePitchOffset = isFeralLunging ? 7.5f : 0f;
             Vector3 rollBobOffset = (transform.up * rollBobY + transform.right * rollBobX + transform.forward * rollBobZ) * durianRollBlend;
             playerCamera.transform.position = transform.position
-                + new Vector3(0f, eyeHeight + landingCameraDip + currentDurianRollDip + currentSlideCameraDip, 0f)
+                + new Vector3(0f, eyeHeight + landingCameraDip + currentDurianRollDip + currentSlideCameraDip + currentExternalCameraDip, 0f)
                 + rollBobOffset;
             playerCamera.transform.rotation = Quaternion.Euler(
                 cameraPitch + lungePitchOffset + (rollPitchBob * durianRollBlend),

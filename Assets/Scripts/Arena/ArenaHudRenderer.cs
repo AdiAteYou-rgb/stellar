@@ -44,6 +44,11 @@ public class ArenaHudRenderer
         public bool isFeralLunging;
         public float feralLungeTimer;
         public float feralLungeDuration;
+        public bool isAssassinForm;
+        public bool isAssassinBurrowed;
+        public float assassinBurrowTimer;
+        public float assassinBurrowDuration;
+        public bool isControllingMotherAssassin;
         public bool arenaResolving;
         public bool arenaZombieWon;
         public float lowHpSeverity;
@@ -78,7 +83,7 @@ public class ArenaHudRenderer
         DrawLowHealthVignette(sw, sh, state);
 
         string zombieDisplayName = GetZombieDisplayName(state.activeZombie);
-        string plantDisplayName = GetPlantDisplayName(state.activePlant);
+        string plantDisplayName = GetPlantDisplayName(state.isControllingMotherAssassin ? PlantType.FungalAssassin : state.activePlant);
         string myTitle = state.isZombie ? $"YOU ({zombieDisplayName})" : $"YOU ({plantDisplayName})";
         string oppTitle = state.isZombie ? $"OPPONENT ({plantDisplayName})" : $"OPPONENT ({zombieDisplayName})";
 
@@ -148,6 +153,8 @@ public class ArenaHudRenderer
     private static string GetPlantDisplayName(PlantType type)
     {
         if (type == PlantType.BambooCannon) return "BAMBOO CANNON";
+        if (type == PlantType.FungalHive) return "NIGHTCAP HIVE";
+        if (type == PlantType.FungalAssassin) return "SHADOWCAP";
         return type.ToString().ToUpper();
     }
 
@@ -192,7 +199,8 @@ public class ArenaHudRenderer
         }
         else
         {
-            PlantDefinitionSO pDef = state.gameConfig != null ? state.gameConfig.GetPlantDefinition(state.activePlant) : null;
+            PlantType displayPlantType = state.isAssassinForm ? PlantType.FungalAssassin : state.activePlant;
+            PlantDefinitionSO pDef = state.gameConfig != null ? state.gameConfig.GetPlantDefinition(displayPlantType) : null;
             abilityHint = pDef != null && !string.IsNullOrEmpty(pDef.arenaAbilityHint)
                 ? pDef.arenaAbilityHint
                 : "[L-Click] Primary  •  [R-Click / E] Secondary";
@@ -202,6 +210,11 @@ public class ArenaHudRenderer
             secondaryTitle = pDef != null && !string.IsNullOrEmpty(pDef.secondaryAbilityTitle)
                 ? pDef.secondaryAbilityTitle
                 : "Secondary [RMB/E]";
+
+            if (state.isAssassinForm && state.isAssassinBurrowed)
+            {
+                secondaryTitle = $"AMBUSH LUNGE! [RMB/E]\n{state.assassinBurrowTimer:F1}s";
+            }
         }
     }
 
@@ -263,6 +276,11 @@ public class ArenaHudRenderer
         {
             float pct = Mathf.Clamp01(state.feralLungeTimer / Mathf.Max(0.01f, state.feralLungeDuration));
             DrawCenterChargeBar(cx, cy - 36f, pct, $"🧟 FERAL DIVE LUNGE! POUNCING AT PLANT ({state.feralLungeTimer:F1}s)", new Color(0.92f, 0.35f, 1.0f));
+        }
+        else if (state.isAssassinForm && state.isAssassinBurrowed)
+        {
+            float pct = Mathf.Clamp01(state.assassinBurrowTimer / Mathf.Max(0.01f, state.assassinBurrowDuration));
+            DrawCenterChargeBar(cx, cy - 36f, pct, $"🌑 SHADOW BURROW (INVULNERABLE) — [RMB/E] AMBUSH LUNGE! ({state.assassinBurrowTimer:F1}s)", new Color(0.18f, 0.96f, 1.0f));
         }
 
         if (state.playerController != null && state.playerController.parrySpeedBonusTimer > 0f)

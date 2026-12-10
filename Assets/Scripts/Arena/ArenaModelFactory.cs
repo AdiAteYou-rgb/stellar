@@ -289,6 +289,26 @@ public static class ArenaModelFactory
             CreatePart(PrimitiveType.Cube, "LeafL", root.transform, new Vector3(-0.46f, 0.52f, 0.10f), Quaternion.Euler(15f, -20f, 38f), new Vector3(0.34f, 0.05f, 0.18f), bambooLight);
             CreatePart(PrimitiveType.Cube, "LeafR", root.transform, new Vector3(0.46f, 0.52f, 0.10f), Quaternion.Euler(15f, 20f, -38f), new Vector3(0.34f, 0.05f, 0.18f), bambooLight);
         }
+        else if (type == PlantType.FungalHive)
+        {
+            Material violetMat = MaterialCache.GetColoredMaterial(new Color(0.34f, 0.18f, 0.54f));
+            Material cyanMat = MaterialCache.GetColoredMaterial(new Color(0.18f, 0.96f, 1.0f));
+            CreatePart(PrimitiveType.Cylinder, "RootMound", root.transform, new Vector3(0f, -0.82f, 0f), Quaternion.identity, new Vector3(1.5f, 0.22f, 1.5f), MaterialCache.GetColoredMaterial(new Color(0.34f, 0.25f, 0.18f)));
+            CreatePart(PrimitiveType.Sphere, "HiveBody", root.transform, new Vector3(0f, -0.35f, 0f), Quaternion.identity, new Vector3(1.1f, 0.95f, 1.1f), violetMat);
+            CreatePart(PrimitiveType.Sphere, "MainCap", root.transform, new Vector3(0f, 0.30f, 0f), Quaternion.identity, new Vector3(1.55f, 0.65f, 1.55f), violetMat);
+            CreatePart(PrimitiveType.Sphere, "CyanGlow", root.transform, new Vector3(0f, -0.25f, 0.48f), Quaternion.identity, new Vector3(0.38f, 0.38f, 0.22f), cyanMat);
+        }
+        else if (type == PlantType.FungalAssassin)
+        {
+            Material capMat = MaterialCache.GetColoredMaterial(new Color(0.30f, 0.16f, 0.52f));
+            Material stemMat = MaterialCache.GetColoredMaterial(new Color(0.86f, 0.80f, 0.74f));
+            Material cyanMat = MaterialCache.GetColoredMaterial(new Color(0.22f, 0.96f, 1.0f));
+            CreatePart(PrimitiveType.Capsule, "StemTorso", root.transform, new Vector3(0f, -0.45f, 0f), Quaternion.identity, new Vector3(0.36f, 0.45f, 0.36f), stemMat);
+            CreatePart(PrimitiveType.Sphere, "ShadowHead", root.transform, new Vector3(0f, 0.05f, 0f), Quaternion.identity, new Vector3(0.40f, 0.36f, 0.38f), MaterialCache.GetColoredMaterial(new Color(0.10f, 0.08f, 0.16f)));
+            CreatePart(PrimitiveType.Sphere, "HoodCap", root.transform, new Vector3(0f, 0.34f, -0.05f), Quaternion.identity, new Vector3(0.95f, 0.52f, 0.95f), capMat);
+            CreatePart(PrimitiveType.Cube, "BladeL", root.transform, new Vector3(-0.42f, -0.30f, 0.28f), Quaternion.identity, new Vector3(0.08f, 0.08f, 0.46f), cyanMat);
+            CreatePart(PrimitiveType.Cube, "BladeR", root.transform, new Vector3(0.42f, -0.30f, 0.28f), Quaternion.identity, new Vector3(0.08f, 0.08f, 0.46f), cyanMat);
+        }
         else
         {
             GameObject modelObj = new GameObject("DurianModel");

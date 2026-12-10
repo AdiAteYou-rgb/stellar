@@ -58,6 +58,9 @@ public static class GameVisuals
                 return new SpriteOpaqueMetrics(0.707f, 0.871f, 0.502f, 0.467f, 0.50f, 0.15f);
             case PlantType.BambooCannon:
                 return new SpriteOpaqueMetrics(0.912f, 0.879f, 0.499f, 0.518f, 0.50f, 0.15f);
+            case PlantType.FungalHive:
+            case PlantType.FungalAssassin:
+                return new SpriteOpaqueMetrics(0.840f, 0.860f, 0.500f, 0.500f, 0.50f, 0.14f);
             default:
                 return new SpriteOpaqueMetrics(0.707f, 0.871f, 0.500f, 0.480f, 0.50f, 0.15f);
         }
@@ -318,6 +321,10 @@ public static class GameVisuals
                 return cachedSprites.TryGetValue("Rose", out var r) ? r : null;
             case PlantType.BambooCannon:
                 return cachedSprites.TryGetValue("BambooCannon", out var bc) ? bc : null;
+            case PlantType.FungalHive:
+                return cachedSprites.TryGetValue("FungalHive", out var fh) ? fh : null;
+            case PlantType.FungalAssassin:
+                return cachedSprites.TryGetValue("FungalAssassin", out var fa) ? fa : null;
             case PlantType.Durian:
             default:
                 return cachedSprites.TryGetValue("Durian", out var d) ? d : null;
@@ -424,12 +431,14 @@ public static class GameVisuals
 
     public static void EnsureSpritesLoaded()
     {
-        if (cachedSprites.Count >= 13) return;
+        if (cachedSprites.Count >= 15) return;
 
         LoadOrGenerateSprite("Moonflower", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateMoonflowerTexture);
         LoadOrGenerateSprite("Rose", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateRoseTexture);
         LoadOrGenerateSprite("Durian", 256, 256, new Vector2(0.5f, 0.15f), 128f, GenerateDurianTexture);
         LoadOrGenerateSprite("BambooCannon", 512, 256, new Vector2(0.5f, 0.15f), 128f, GenerateBambooCannonTexture);
+        LoadOrGenerateSprite("FungalHive", 512, 512, new Vector2(0.5f, 0.14f), 256f, GenerateDurianTexture);
+        LoadOrGenerateSprite("FungalAssassin", 512, 512, new Vector2(0.5f, 0.14f), 256f, GenerateDurianTexture);
         LoadOrGenerateSprite("Zombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateZombieTexture);
         LoadOrGenerateSprite("BucketheadZombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateBucketheadZombieTexture);
         LoadOrGenerateSprite("BunnyZombie", 256, 256, new Vector2(0.5f, 0.12f), 128f, GenerateBunnyZombieTexture);

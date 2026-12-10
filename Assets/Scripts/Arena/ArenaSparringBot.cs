@@ -22,6 +22,9 @@ public class ArenaSparringBot
     private float hazmatBioChargeTimer = 0f;
     private int zombieBotSlashCombo = 0;
     private int zombieBotActionCounter = 0;
+    private bool assassinBotBurrowed = false;
+    private float assassinBotBurrowTimer = 0f;
+    private int assassinBotCombo = 0;
 
     public void Reset()
     {
@@ -40,6 +43,9 @@ public class ArenaSparringBot
         hazmatBioChargeTimer = 0f;
         zombieBotSlashCombo = 0;
         zombieBotActionCounter = 0;
+        assassinBotBurrowed = false;
+        assassinBotBurrowTimer = 0f;
+        assassinBotCombo = 0;
     }
 
     public void UpdateBot(
@@ -411,6 +417,101 @@ public class ArenaSparringBot
                             }
                         }
                     });
+                return;
+            }
+
+            if (activePlant == PlantType.FungalHive)
+            {
+                if (distToZombie <= 5.5f)
+                {
+                    actionTimer = 3.6f;
+                    ArenaSfxPlayer.PlayFungalSporeCloud();
+                    Vector3 cloudCenter = remoteAvatar.transform.position + new Vector3(0f, -0.95f, 0f);
+                    FungalSporeCloudFx.Spawn(
+                        arenaRoot,
+                        cloudCenter,
+                        pc.transform,
+                        tickDmg =>
+                        {
+                            if (!localBucketParrying) applyDamageToLocal(tickDmg, 0f);
+                        },
+                        radius: 4.2f,
+                        duration: 4.2f,
+                        tickInterval: 0.75f,
+                        tickDamage: 7);
+                    if (distToZombie <= 4.3f && !localBucketParrying)
+                    {
+                        applyDamageToLocal(10, 0f);
+                    }
+                }
+                else
+                {
+                    actionTimer = 0.45f;
+                }
+                return;
+            }
+
+            if (activePlant == PlantType.FungalAssassin)
+            {
+                FungalAssassinUnitAnimator faAnim = remoteAvatar.GetComponentInChildren<FungalAssassinUnitAnimator>(true);
+                Vector3 fwd = toPlayer.sqrMagnitude > 0.01f ? toPlayer.normalized : remoteAvatar.transform.forward;
+                if (assassinBotBurrowed)
+                {
+                    assassinBotBurrowTimer -= Time.deltaTime;
+                    Vector3 dashPos = remoteAvatar.transform.position + fwd * (8.5f * Time.deltaTime);
+                    dashPos.x = Mathf.Clamp(dashPos.x, -20.5f, 20.5f);
+                    dashPos.z = Mathf.Clamp(dashPos.z, -46.5f, -5.5f);
+                    remoteAvatar.transform.position = dashPos;
+                    if (distToZombie <= 3.0f || assassinBotBurrowTimer <= 0f)
+                    {
+                        assassinBotBurrowed = false;
+                        faAnim?.TriggerAmbushErupt();
+                        ArenaSfxPlayer.PlayFungalAmbushErupt();
+                        ArenaVfxFactory.SpawnMoonExplosion(arenaRoot, remoteAvatar.transform.position);
+                        if (distToZombie <= 4.4f && !localBucketParrying)
+                        {
+                            applyDamageToLocal(28, 0.4f);
+                        }
+                        actionTimer = 1.25f;
+                    }
+                    return;
+                }
+
+                if (distToZombie > 3.6f)
+                {
+                    if ((zombieBotActionCounter++ % 3) == 0)
+                    {
+                        assassinBotBurrowed = true;
+                        assassinBotBurrowTimer = 1.6f;
+                        faAnim?.SetBurrowed(true);
+                        ArenaSfxPlayer.PlayFungalBurrowDive();
+                        return;
+                    }
+                    Vector3 step = fwd * (6.2f * Time.deltaTime);
+                    Vector3 nextP = remoteAvatar.transform.position + step;
+                    nextP.x = Mathf.Clamp(nextP.x, -20.5f, 20.5f);
+                    nextP.z = Mathf.Clamp(nextP.z, -46.5f, -5.5f);
+                    remoteAvatar.transform.position = nextP;
+                    actionTimer = 0.12f;
+                    return;
+                }
+
+                assassinBotCombo = (assassinBotCombo % 4) + 1;
+                faAnim?.TriggerSlash();
+                ArenaSfxPlayer.PlayFungalSlash();
+                ArenaVfxFactory.SpawnSlashEffect(
+                    arenaRoot,
+                    remoteAvatar.transform.position + new Vector3(0f, 0.45f, 0f) + fwd * 1.15f,
+                    Quaternion.LookRotation(fwd, Vector3.up),
+                    followTarget: remoteAvatar.transform,
+                    localOffset: new Vector3(0f, 0.45f, 1.15f),
+                    comboStep: Mathf.Min(3, assassinBotCombo),
+                    lifetimeScale: 0.65f);
+                if (!localBunnySliding && distToZombie <= 3.4f)
+                {
+                    applyDamageToLocal(assassinBotCombo >= 3 ? 22 : 16, 0f);
+                }
+                actionTimer = assassinBotCombo == 4 ? 1.1f : 0.44f;
                 return;
             }
 

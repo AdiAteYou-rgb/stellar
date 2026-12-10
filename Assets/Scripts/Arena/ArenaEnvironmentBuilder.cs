@@ -11,6 +11,12 @@ public static class ArenaEnvironmentBuilder
     public static readonly Vector3 ArenaZombieSpawn = new Vector3(0f, 1.05f, -14.0f);
 
     private static readonly Dictionary<string, GameObject> s_ObstaclePrefabs = new Dictionary<string, GameObject>();
+    private static readonly Dictionary<int, Material> s_StoneBlockMatCache = new Dictionary<int, Material>();
+    private static Material s_FloorMatTemplate;
+    private static Material s_FloorMatRuntime;
+    private static Material s_WallMatTemplate;
+    private static Material s_StoneBlockMatTemplate;
+    private static bool s_SearchedEnvMats;
 
     public struct ArenaBuildResult
     {
@@ -54,13 +60,14 @@ public static class ArenaEnvironmentBuilder
         floor.transform.localPosition = new Vector3(0f, -0.25f, 0f);
         floor.transform.localScale = new Vector3(44f, 0.5f, 44f);
         result.arenaFloorRenderer = floor.GetComponent<Renderer>();
-        result.arenaFloorRenderer.sharedMaterial = MaterialCache.GetColoredMaterial(new Color(0.22f, 0.28f, 0.24f));
+        result.arenaFloorRenderer.sharedMaterial = GetArenaFloorMaterial(new Color(0.22f, 0.28f, 0.24f));
 
         Color wallCol = new Color(0.32f, 0.36f, 0.42f);
-        CreateArenaBlock(arenaRoot.transform, "Wall_North", new Vector3(0f, 1.75f, 22f), new Vector3(44f, 3.5f, 0.8f), wallCol);
-        CreateArenaBlock(arenaRoot.transform, "Wall_South", new Vector3(0f, 1.75f, -22f), new Vector3(44f, 3.5f, 0.8f), wallCol);
-        CreateArenaBlock(arenaRoot.transform, "Wall_East", new Vector3(22f, 1.75f, 0f), new Vector3(0.8f, 3.5f, 44f), wallCol);
-        CreateArenaBlock(arenaRoot.transform, "Wall_West", new Vector3(-22f, 1.75f, 0f), new Vector3(0.8f, 3.5f, 44f), wallCol);
+        Material wallMat = GetArenaWallMaterial(wallCol);
+        CreateArenaBlock(arenaRoot.transform, "Wall_North", new Vector3(0f, 1.75f, 22f), new Vector3(44f, 3.5f, 0.8f), wallCol, wallMat);
+        CreateArenaBlock(arenaRoot.transform, "Wall_South", new Vector3(0f, 1.75f, -22f), new Vector3(44f, 3.5f, 0.8f), wallCol, wallMat);
+        CreateArenaBlock(arenaRoot.transform, "Wall_East", new Vector3(22f, 1.75f, 0f), new Vector3(0.8f, 3.5f, 44f), wallCol, wallMat);
+        CreateArenaBlock(arenaRoot.transform, "Wall_West", new Vector3(-22f, 1.75f, 0f), new Vector3(0.8f, 3.5f, 44f), wallCol, wallMat);
 
         RebuildRandomArenaLayout(seed, arenaRoot, ref result.arenaObstaclesRoot, result.arenaFloorRenderer, out result.presetName);
 
@@ -70,13 +77,17 @@ public static class ArenaEnvironmentBuilder
         avatar.transform.SetPositionAndRotation(remoteSpawn, Quaternion.Euler(0f, localIsPlant ? 180f : 0f, 0f));
         result.remoteArenaAvatar = avatar;
 
-        bool isHeavyPlant = !localIsPlant && (plantType == PlantType.Durian || plantType == PlantType.BambooCannon);
+        bool isHeavyPlant = !localIsPlant && (plantType == PlantType.Durian || plantType == PlantType.BambooCannon || plantType == PlantType.FungalHive);
         CapsuleCollider bodyHitbox = avatar.AddComponent<CapsuleCollider>();
-        bodyHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.78f : 0.72f) : 0.58f;
+        bodyHitbox.radius = isHeavyPlant
+            ? (plantType == PlantType.Durian || plantType == PlantType.FungalHive ? 0.78f : 0.72f)
+            : (plantType == PlantType.FungalAssassin ? 0.46f : 0.58f);
         result.remoteBodyHitbox = bodyHitbox;
 
         SphereCollider headHitbox = avatar.AddComponent<SphereCollider>();
-        headHitbox.radius = isHeavyPlant ? (plantType == PlantType.Durian ? 0.72f : 0.62f) : 0.48f;
+        headHitbox.radius = isHeavyPlant
+            ? (plantType == PlantType.Durian || plantType == PlantType.FungalHive ? 0.70f : 0.62f)
+            : (plantType == PlantType.FungalAssassin ? 0.40f : 0.48f);
         result.remoteHeadHitbox = headHitbox;
 
         Rigidbody rb = avatar.AddComponent<Rigidbody>();
@@ -94,7 +105,11 @@ public static class ArenaEnvironmentBuilder
         else
         {
             visual = ArenaModelFactory.Create3DPlantModel(plantType, $"Visual_3D_{plantType}", config);
-            result.opponentName = plantType == PlantType.BambooCannon ? "BAMBOO CANNON PLAYER" : $"{plantType.ToString().ToUpper()} PLAYER";
+            result.opponentName = plantType == PlantType.BambooCannon
+                ? "BAMBOO CANNON PLAYER"
+                : (plantType == PlantType.FungalHive
+                    ? "NIGHTCAP HIVE PLAYER"
+                    : (plantType == PlantType.FungalAssassin ? "SHADOWCAP PLAYER" : $"{plantType.ToString().ToUpper()} PLAYER"));
             result.remoteZombieVisualRoot = null;
             result.remotePlantVisualRoot = visual.transform;
         }
@@ -109,7 +124,8 @@ public static class ArenaEnvironmentBuilder
         visual.transform.localPosition = snappedLocalPos;
         result.remoteVisualBaseLocalPos = snappedLocalPos;
 
-        float visualHeight = Mathf.Clamp(localMaxY - localMinY, 1.65f, 2.75f);
+        float minHeightClamp = (plantType == PlantType.FungalAssassin) ? 1.25f : 1.65f;
+        float visualHeight = Mathf.Clamp(localMaxY - localMinY, minHeightClamp, 2.75f);
         bodyHitbox.height = visualHeight;
         bodyHitbox.center = new Vector3(0f, -1.0f + visualHeight * 0.5f, 0f);
         headHitbox.center = new Vector3(0f, -1.0f + visualHeight - headHitbox.radius * 0.78f, 0f);
@@ -167,7 +183,7 @@ public static class ArenaEnvironmentBuilder
         };
         if (arenaFloorRenderer != null)
         {
-            arenaFloorRenderer.sharedMaterial = MaterialCache.GetColoredMaterial(floorTints[rng.Next(0, floorTints.Length)]);
+            arenaFloorRenderer.sharedMaterial = GetArenaFloorMaterial(floorTints[rng.Next(0, floorTints.Length)]);
         }
 
         Color pillarColor = new Color(0.40f + (float)rng.NextDouble() * 0.16f, 0.44f + (float)rng.NextDouble() * 0.16f, 0.42f + (float)rng.NextDouble() * 0.16f);
@@ -453,7 +469,7 @@ public static class ArenaEnvironmentBuilder
         block.transform.localPosition = localPos;
         block.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
         block.transform.localScale = scale;
-        block.GetComponent<Renderer>().sharedMaterial = MaterialCache.GetColoredMaterial(color);
+        block.GetComponent<Renderer>().sharedMaterial = GetArenaStoneBlockMaterial(color);
     }
 
     private static string ChooseObstacleKey(string name, float sx, float sy, float sz, System.Random rng)
@@ -504,14 +520,74 @@ public static class ArenaEnvironmentBuilder
         return loaded;
     }
 
-    private static void CreateArenaBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, Color color)
+    private static void CreateArenaBlock(Transform parent, string name, Vector3 localPos, Vector3 scale, Color color, Material explicitMat = null)
     {
         GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
         block.name = name;
         block.transform.SetParent(parent, false);
         block.transform.localPosition = localPos;
         block.transform.localScale = scale;
-        block.GetComponent<Renderer>().sharedMaterial = MaterialCache.GetColoredMaterial(color);
+        block.GetComponent<Renderer>().sharedMaterial = explicitMat != null ? explicitMat : GetArenaStoneBlockMaterial(color);
+    }
+
+    private static void EnsureEnvironmentMaterialTemplates()
+    {
+        if (s_SearchedEnvMats) return;
+        s_SearchedEnvMats = true;
+        s_FloorMatTemplate = Resources.Load<Material>("Models/ArenaEnvironment/Materials/Arena_Floor_Mat");
+        s_WallMatTemplate = Resources.Load<Material>("Models/ArenaEnvironment/Materials/Arena_Wall_Mat");
+        s_StoneBlockMatTemplate = Resources.Load<Material>("Models/ArenaEnvironment/Materials/Arena_StoneBlock_Mat");
+    }
+
+    private static Color ComputeTexturePreservingTint(Color rawTint, float strength)
+    {
+        float maxCh = Mathf.Max(rawTint.r, Mathf.Max(rawTint.g, rawTint.b));
+        Color norm = maxCh > 0.001f ? (rawTint / maxCh) : Color.white;
+        return Color.Lerp(Color.white, norm, strength);
+    }
+
+    private static void SetMaterialBaseColor(Material mat, Color color)
+    {
+        mat.color = color;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+    }
+
+    private static Material GetArenaFloorMaterial(Color biomeTint)
+    {
+        EnsureEnvironmentMaterialTemplates();
+        if (s_FloorMatTemplate == null) return MaterialCache.GetColoredMaterial(biomeTint);
+        if (s_FloorMatRuntime == null)
+        {
+            s_FloorMatRuntime = new Material(s_FloorMatTemplate) { name = "Arena_Floor_RuntimeMat" };
+        }
+        SetMaterialBaseColor(s_FloorMatRuntime, ComputeTexturePreservingTint(biomeTint, 0.38f));
+        return s_FloorMatRuntime;
+    }
+
+    private static Material GetArenaWallMaterial(Color fallbackColor)
+    {
+        EnsureEnvironmentMaterialTemplates();
+        return s_WallMatTemplate != null ? s_WallMatTemplate : MaterialCache.GetColoredMaterial(fallbackColor);
+    }
+
+    private static Material GetArenaStoneBlockMaterial(Color rawTint)
+    {
+        EnsureEnvironmentMaterialTemplates();
+        if (s_StoneBlockMatTemplate == null) return MaterialCache.GetColoredMaterial(rawTint);
+
+        Color tint = ComputeTexturePreservingTint(rawTint, 0.52f);
+        int key = (Mathf.RoundToInt(tint.r * 31f) << 10)
+                | (Mathf.RoundToInt(tint.g * 31f) << 5)
+                | Mathf.RoundToInt(tint.b * 31f);
+        if (s_StoneBlockMatCache.TryGetValue(key, out Material cached) && cached != null)
+        {
+            return cached;
+        }
+
+        Material cloned = new Material(s_StoneBlockMatTemplate) { name = $"Arena_StoneBlock_{key}" };
+        SetMaterialBaseColor(cloned, tint);
+        s_StoneBlockMatCache[key] = cloned;
+        return cloned;
     }
 
     private static bool ComputeVisualLocalBounds(Transform avatarRoot, Transform visualRoot, out float minY, out float maxY)

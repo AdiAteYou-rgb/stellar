@@ -80,6 +80,9 @@ public class GridManager : MonoBehaviour
     public float durianCooldown = 20.0f;
     public int bambooCannonCost = 200;
     public float bambooCannonCooldown = 15.0f;
+    public int fungalHiveCost = 150;
+    public float fungalHiveCooldown = 20.0f;
+    public float fungalHiveLaunchCooldown2D = 30.0f;
 
     [Header("Zombie Player: Brains & Zombie Spawning (PvZ Cooldowns)")]
     public int currentBrains = 150;
@@ -175,8 +178,11 @@ public class GridManager : MonoBehaviour
     private ArenaCombatController arenaController;
 
     private PlaceholderPlant[,] placedPlants;
+    private FungalHivePlant activeTargetingHive;
     private MultiplayerMenuManager cachedMenuManager;
     private PlayerController cachedPlayerController;
+
+    public FungalHivePlant ActiveTargetingHive => activeTargetingHive;
 
     public GameConfigSO GameConfig => gameConfig;
     public Transform TilesContainerTransform => boardRenderer != null && boardRenderer.TilesContainer != null ? boardRenderer.TilesContainer.transform : null;
@@ -333,6 +339,11 @@ public class GridManager : MonoBehaviour
         bambooMortarRadius = bamboo.burstRadius;
         bambooMortarDirectDamage = bamboo.secondaryAbilityDamage;
         bambooMortarStunDuration = bamboo.stunDuration;
+
+        PlantDefinitionSO hiveDef = gameConfig.GetPlantDefinition(PlantType.FungalHive);
+        fungalHiveCost = hiveDef.cost;
+        fungalHiveCooldown = hiveDef.cooldown;
+        fungalHiveLaunchCooldown2D = hiveDef.actionInterval2D > 1f ? hiveDef.actionInterval2D : 30.0f;
 
         ZombieDefinitionSO zNorm = gameConfig.GetZombieDefinition(ZombieType.Normal);
         zombieCost = zNorm.cost;
@@ -577,20 +588,22 @@ public class GridManager : MonoBehaviour
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) TrySelectPlant(PlantType.Rose);
             else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) TrySelectPlant(PlantType.Durian);
             else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) TrySelectPlant(PlantType.BambooCannon);
+            else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) TrySelectPlant(PlantType.FungalHive);
         }
 
         if (canPlaceZombies)
         {
-            if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) TrySelectZombie(ZombieType.Normal);
-            else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) TrySelectZombie(ZombieType.Buckethead);
-            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) TrySelectZombie(ZombieType.Bunny);
-            else if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) TrySelectZombie(ZombieType.Hazmat);
+            if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.Keypad6)) TrySelectZombie(ZombieType.Normal);
+            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.Keypad7)) TrySelectZombie(ZombieType.Buckethead);
+            else if (Input.GetKeyDown(KeyCode.Alpha8) || Input.GetKeyDown(KeyCode.Keypad8)) TrySelectZombie(ZombieType.Bunny);
+            else if (Input.GetKeyDown(KeyCode.Alpha9) || Input.GetKeyDown(KeyCode.Keypad9)) TrySelectZombie(ZombieType.Hazmat);
         }
 
         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))
         {
             isPlantSelected = false;
             isZombieSelected = false;
+            activeTargetingHive = null;
         }
     }
 
@@ -603,9 +616,29 @@ public class GridManager : MonoBehaviour
         Vector2 guiMousePos = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
         if (hudRenderer.IsPointOverTopHud(guiMousePos)) return;
 
+        if (activeTargetingHive != null && (!activeTargetingHive.gameObject.activeInHierarchy || !activeTargetingHive.CanTargetZombieNow()))
+        {
+            activeTargetingHive = null;
+        }
+
+        if (canPlacePlants && activeTargetingHive != null && !isPlantSelected && !isZombieSelected)
+        {
+            WallZombie clickedZombie = FindZombieAtMouseClick();
+            if (clickedZombie != null)
+            {
+                activeTargetingHive.TriggerLaunch(clickedZombie);
+                activeTargetingHive = null;
+                return;
+            }
+        }
+
         int hoveredRow = boardRenderer.HoveredRow;
         int hoveredCol = boardRenderer.HoveredCol;
-        if (hoveredRow < 0 || hoveredCol < 0) return;
+        if (hoveredRow < 0 || hoveredCol < 0)
+        {
+            activeTargetingHive = null;
+            return;
+        }
 
         if (isZombieSelected && CanAffordAndReadyZombie(selectedZombieType))
         {
@@ -614,6 +647,7 @@ public class GridManager : MonoBehaviour
             economyController.SpendForZombie(selectedZombieType);
             SpawnZombieOnTile(hoveredRow, hoveredCol, selectedZombieType, notifyNetwork: true);
             isZombieSelected = false;
+            activeTargetingHive = null;
             return;
         }
 
@@ -625,8 +659,52 @@ public class GridManager : MonoBehaviour
                 economyController.SpendForPlant(selectedPlantType);
                 PlacePlantOnTile(hoveredRow, anchorCol, selectedPlantType, notifyNetwork: true);
                 isPlantSelected = false;
+                activeTargetingHive = null;
+            }
+            return;
+        }
+
+        if (canPlacePlants)
+        {
+            PlaceholderPlant clickedPlant = GetPlacedPlantAt(hoveredRow, hoveredCol);
+            if (clickedPlant is FungalHivePlant hive && hive.CanTargetZombieNow())
+            {
+                activeTargetingHive = hive;
+                ArenaSfxPlayer.PlayFungalTargetLock();
+                return;
+            }
+            activeTargetingHive = null;
+        }
+    }
+
+    private WallZombie FindZombieAtMouseClick()
+    {
+        Camera cam = GetTargetCamera();
+        if (cam == null) return null;
+
+        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+        Vector3 boardFront = transform.position - transform.forward * (wallThickness * 0.5f + 0.3f);
+        Plane plane = new Plane(-transform.forward, boardFront);
+        if (!plane.Raycast(ray, out float enter)) return null;
+
+        Vector3 clickWorld = ray.GetPoint(enter);
+        float maxPickDist = Mathf.Max(TileWidth, TileHeight) * 0.85f;
+        WallZombie best = null;
+        float bestDist = maxPickDist;
+
+        for (int i = 0; i < WallZombie.ActiveZombies.Count; i++)
+        {
+            WallZombie z = WallZombie.ActiveZombies[i];
+            if (z == null || !z.gameObject.activeInHierarchy || !z.IsAlive) continue;
+
+            float d = Vector2.Distance(new Vector2(clickWorld.x, clickWorld.y), new Vector2(z.transform.position.x, z.transform.position.y));
+            if (d <= bestDist)
+            {
+                bestDist = d;
+                best = z;
             }
         }
+        return best;
     }
 
     // ==================== BOARD QUERIES & UNIT SPAWNING ====================
@@ -996,6 +1074,7 @@ public class GridManager : MonoBehaviour
             case PlantType.Moonflower:   return plantObj.AddComponent<MoonflowerPlant>();
             case PlantType.Rose:         return plantObj.AddComponent<RosePlant>();
             case PlantType.BambooCannon: return plantObj.AddComponent<BambooCannonPlant>();
+            case PlantType.FungalHive:   return plantObj.AddComponent<FungalHivePlant>();
             default:                     return plantObj.AddComponent<DurianPlant>();
         }
     }
@@ -1056,6 +1135,14 @@ public class GridManager : MonoBehaviour
         BambooBlastFx2D blast = fx.GetComponent<BambooBlastFx2D>();
         if (blast == null) blast = fx.AddComponent<BambooBlastFx2D>();
         blast.Initialize(this, splashRadius);
+    }
+
+    public void SpawnFungalTravelRunner(Vector3 startWorldPos, WallZombie target)
+    {
+        GameObject runnerObj = new GameObject("FungalTravelRunner2D");
+        if (TilesContainerTransform != null) runnerObj.transform.SetParent(TilesContainerTransform, true);
+        FungalTravelRunner2D runner = runnerObj.AddComponent<FungalTravelRunner2D>();
+        runner.Initialize(this, startWorldPos, target);
     }
 
     // ==================== ROLE, ECONOMY & SELECTION FORWARDING ====================
@@ -1137,6 +1224,7 @@ public class GridManager : MonoBehaviour
     {
         if (!canPlacePlants) return;
         isZombieSelected = false;
+        activeTargetingHive = null;
 
         if (isPlantSelected && selectedPlantType == type)
         {
@@ -1153,6 +1241,7 @@ public class GridManager : MonoBehaviour
     {
         if (!canPlaceZombies) return;
         isPlantSelected = false;
+        activeTargetingHive = null;
 
         if (isZombieSelected && selectedZombieType == type)
         {
@@ -1294,6 +1383,7 @@ public class GridManager : MonoBehaviour
         is2DWorldPaused = false;
         isPlantSelected = false;
         isZombieSelected = false;
+        activeTargetingHive = null;
 
         if (IsIn3DArena)
         {
@@ -1321,6 +1411,7 @@ public class GridManager : MonoBehaviour
         DestroyAllOfType<HazmatAcidProjectile>();
         DestroyAllOfType<BambooShellProjectile>();
         DestroyAllOfType<BambooBlastFx2D>();
+        DestroyAllOfType<FungalTravelRunner2D>();
 
         economyController.ResetEconomy();
         arenaController.ResetSessionState();
